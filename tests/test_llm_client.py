@@ -496,3 +496,14 @@ class TestLLMClientReasoningReplies:
             result = await client.chat_json([{"role": "user", "content": "Return JSON"}])
 
         assert result == {"result": True}
+
+
+def test_describe_error_names_class_and_status_when_message_is_empty():
+    import httpx
+
+    from supacrawl.llm.client import describe_error
+
+    assert describe_error(httpx.ReadTimeout("")) == "ReadTimeout"
+    err = Exception("boom")
+    err.status_code = 500  # type: ignore[attr-defined]
+    assert describe_error(err) == "Exception: status 500 boom"

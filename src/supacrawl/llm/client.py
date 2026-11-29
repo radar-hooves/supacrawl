@@ -20,6 +20,17 @@ MAX_CONTENT_CHARS = 50_000
 SCHEMA_ATTEMPTS = 2
 
 
+def describe_error(exc: BaseException) -> str:
+    """The exception's class, status and message: many (httpx timeouts) have an empty ``str``."""
+    parts = [type(exc).__name__]
+    status = getattr(exc, "status_code", None)
+    if status is not None:
+        parts.append(f"status {status}")
+    if text := str(exc).strip():
+        parts.append(text)
+    return ": ".join([parts[0], " ".join(parts[1:])]) if len(parts) > 1 else parts[0]
+
+
 def clip_content(content: str, query: str | None = None) -> tuple[str, dict[str, int | str] | None]:
     """Page content cut to what a prompt carries, and what was cut (None when nothing was).
 
@@ -313,16 +324,16 @@ class LLMClient:
             log_with_correlation(
                 LOGGER,
                 logging.ERROR,
-                f"Ollama chat failed: {exc}",
+                f"Ollama chat failed: {describe_error(exc)}",
                 correlation_id=correlation_id,
                 model=self._config.model,
-                error=str(exc),
+                error=describe_error(exc),
             )
             raise ProviderError(
-                f"Ollama chat failed: {exc!s}",
+                f"Ollama chat failed: {describe_error(exc)}",
                 provider="ollama",
                 correlation_id=correlation_id,
-                context={"model": self._config.model, "error": str(exc)},
+                context={"model": self._config.model, "error": describe_error(exc)},
             ) from exc
 
     async def _chat_openai(self, messages: list[dict[str, str]], json_mode: bool, schema: dict[str, Any] | None) -> str:
@@ -375,7 +386,7 @@ class LLMClient:
             ) from exc
         except Exception as exc:
             raise ProviderError(
-                f"OpenAI request failed: {exc!s}",
+                f"OpenAI request failed: {describe_error(exc)}",
                 provider="openai",
                 correlation_id=correlation_id,
             ) from exc
@@ -438,7 +449,7 @@ class LLMClient:
             ) from exc
         except Exception as exc:
             raise ProviderError(
-                f"Anthropic request failed: {exc!s}",
+                f"Anthropic request failed: {describe_error(exc)}",
                 provider="anthropic",
                 correlation_id=correlation_id,
             ) from exc
