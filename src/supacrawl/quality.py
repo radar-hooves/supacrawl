@@ -358,8 +358,7 @@ _BLOCK_NOTICE_MAX_WORDS = 250
 _BLOCK_NOTICE_RE = re.compile(
     r"pardon our interruption|made us think you were a (?:bot|robot)|unusual traffic"
     r"|(?:verify|confirm) (?:that )?you(?: are|'re) (?:a )?(?:human|not a (?:bot|robot))"
-    r"|automated (?:access|queries|requests)|you (?:have been|are being) blocked"
-    r"|access (?:to this page )?(?:has been )?denied|request (?:has been )?blocked",
+    r"|you (?:have been|are being) blocked",
     re.IGNORECASE,
 )
 # Prefix sampled for the binary/non-text ratio check (chars).
