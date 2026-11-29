@@ -30,7 +30,7 @@ class BatchScrapeRequest(BaseModel):
     formats: list[str] | None = None
     only_main_content: bool = True
     wait_for: int = 0
-    timeout: int = 30000
+    timeout: int = 60000
     include_tags: list[str] | None = None
     exclude_tags: list[str] | None = None
     mobile: bool | None = None

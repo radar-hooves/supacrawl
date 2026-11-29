@@ -135,7 +135,7 @@ def _output_path_for_url(output_dir: Path, url: str, ext: str, existing: set[str
 @click.option(
     "--timeout",
     type=int,
-    default=30000,
+    default=60000,
     show_default=True,
     help="Per-page load timeout in ms.",
 )

@@ -841,7 +841,7 @@ class ScrapeService:
         | None = None,
         only_main_content: bool = True,
         wait_for: int = 0,
-        timeout: int = 30000,
+        timeout: int = 60000,
         screenshot_full_page: bool = True,
         actions: list[Any] | None = None,
         json_schema: dict[str, Any] | None = None,

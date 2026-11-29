@@ -70,7 +70,7 @@ async def run_batch_scrape(
     scrape_service: ScrapeService | None = None,
     formats: list[str] | None = None,
     only_main_content: bool = True,
-    timeout: int = 30000,
+    timeout: int = 60000,
     max_age: int = 0,
     concurrency: int = 5,
     retry: int = 1,

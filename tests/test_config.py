@@ -71,13 +71,13 @@ def test_no_secret_field_appears_in_config_schema() -> None:
 def test_save_writes_only_non_defaults(tmp_path: Path) -> None:
     """The store stays minimal — only values that differ from the default."""
     path = tmp_path / "config.toml"
-    save_config(SupacrawlConfig(engine="camoufox", timeout=60000), path=path)
+    save_config(SupacrawlConfig(engine="camoufox", timeout=30000), path=path)
 
     import tomllib
 
     with path.open("rb") as f:
         written = tomllib.load(f)
-    assert written == {"engine": "camoufox", "timeout": 60000}
+    assert written == {"engine": "camoufox", "timeout": 30000}
 
 
 @pytest.mark.unit
@@ -91,7 +91,7 @@ def test_round_trip_preserves_values(tmp_path: Path) -> None:
     assert reloaded.locale == "en-AU"
     assert reloaded.search_rate_limit == 5.0
     # Untouched fields fall back to the model default.
-    assert reloaded.timeout == 30000
+    assert reloaded.timeout == 60000
 
 
 # Precedence: default < stored < env
@@ -101,7 +101,7 @@ def test_round_trip_preserves_values(tmp_path: Path) -> None:
 def test_default_when_nothing_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SUPACRAWL_TIMEOUT", raising=False)
     cfg = load_config(path=tmp_path / "absent.toml")
-    assert cfg.timeout == 30000
+    assert cfg.timeout == 60000
 
 
 @pytest.mark.unit

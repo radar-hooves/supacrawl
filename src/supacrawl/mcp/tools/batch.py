@@ -46,7 +46,7 @@ async def supacrawl_batch(
     only_main_content: Annotated[
         bool, Field(description="Extract only main content, excluding nav/footer/sidebars.")
     ] = True,
-    timeout: Annotated[int, Field(description="Per-page load timeout in ms (default: 30000).")] = 30000,
+    timeout: Annotated[int, Field(description="Per-page load timeout in ms (default: 60000).")] = 60000,
     max_age: Annotated[int, Field(description="Cache freshness in seconds; 0 = always fetch fresh (default).")] = 0,
     concurrency: Annotated[int, Field(description="Maximum number of pages scraped simultaneously (default: 5).")] = 5,
     retry: Annotated[int, Field(description="Maximum attempts per URL; 1 = one try with no retry (default).")] = 1,
@@ -96,7 +96,7 @@ async def supacrawl_batch(
             - branding: Brand identity (colours, fonts, logo)
             - summary: LLM-generated 2–3 sentence summary
         only_main_content: Extract only main content, excluding nav/footer/sidebars.
-        timeout: Per-page load timeout in ms (default: 30000).
+        timeout: Per-page load timeout in ms (default: 60000).
         max_age: Cache freshness in seconds; 0 = always fetch fresh (default).
         concurrency: Maximum number of pages scraped simultaneously (default: 5).
         retry: Maximum attempts per URL; 1 = one try with no retry (default).

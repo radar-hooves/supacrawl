@@ -54,7 +54,43 @@ def _bound_response(response: dict[str, Any], max_chars: int | None, query: str 
         fields[name] = {"total_chars": len(text), "returned_chars": len(cut), "strategy": strategy}
     if cut_sd := _bound_structured_data(data, max_chars):
         fields["structured_data"] = cut_sd
+    for name in ("links", "link_details"):
+        if cut_links := _bound_links(data, name, max_chars):
+            fields[name] = cut_links
     response["truncation"] = {"max_chars": max_chars, "truncated": bool(fields), "fields": fields}
+
+
+def _bound_links(data: dict[str, Any], name: str, max_chars: int) -> dict[str, int | str] | None:
+    """Keep as many leading links as fit ``max_chars`` serialised; link_details puts content before chrome."""
+    items = data.get(name)
+    if not items:
+        return None
+
+    def size(value: Any) -> int:
+        return len(json.dumps(value, default=str, separators=(",", ":")))
+
+    total = size(items)
+    if total <= max_chars:
+        return None
+    strategy = "head"
+    if name == "link_details":
+        items = sorted(items, key=lambda link: bool(link.get("chrome")))
+        strategy = "content_first"
+    kept: list[Any] = []
+    used = 2
+    for item in items:
+        used += size(item) + 1
+        if used > max_chars:
+            break
+        kept.append(item)
+    data[name] = kept
+    return {
+        "total_chars": total,
+        "returned_chars": size(kept),
+        "total_items": len(items),
+        "kept_items": len(kept),
+        "strategy": strategy,
+    }
 
 
 def _slim(value: Any, items: int, chars: int) -> Any:
@@ -192,7 +228,7 @@ async def supacrawl_scrape(
             description="Additional wait time in ms after page load (for dynamic content). When set to a value > 0, also enables SPA stability polling which waits for the DOM to stop changing before extracting content."
         ),
     ] = 0,
-    timeout: Annotated[int, Field(description="Page load timeout in ms (default: 30000)")] = 30000,
+    timeout: Annotated[int, Field(description="Page load timeout in ms (default: 60000)")] = 60000,
     screenshot_full_page: Annotated[bool, Field(description="Capture full scrollable page vs viewport only")] = True,
     actions: Annotated[
         list[dict[str, Any]] | None,
@@ -400,7 +436,7 @@ async def supacrawl_scrape(
         wait_for: Additional wait time in ms after page load (for dynamic content).
             When set to a value > 0, also enables SPA stability polling which
             waits for the DOM to stop changing before extracting content.
-        timeout: Page load timeout in ms (default: 30000)
+        timeout: Page load timeout in ms (default: 60000)
         screenshot_full_page: Capture full scrollable page vs viewport only
         actions: Page actions to execute before capturing content. Each action is a dict:
             - {"type": "wait", "milliseconds": 1000} - Wait for time
@@ -528,7 +564,7 @@ async def supacrawl_scrape(
         # Validate inputs
         validated_url = validate_url(url)
         assert validated_url is not None  # validate_url raises on None
-        validated_timeout = validate_timeout(timeout, "timeout") or 30000
+        validated_timeout = validate_timeout(timeout, "timeout") or 60000
         # Some clients send integers as strings, and a schema `ge` bound fails on those before this runs.
         try:
             limit = int(max_chars) if max_chars is not None else None

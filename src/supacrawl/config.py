@@ -84,7 +84,7 @@ class SupacrawlConfig(BaseModel):
 
     # --- Browser ---------------------------------------------------------
     timeout: int = Field(
-        default=30000,
+        default=60000,
         ge=1000,
         le=300000,
         title="Page timeout (ms)",

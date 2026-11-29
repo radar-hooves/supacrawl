@@ -39,7 +39,7 @@ class TestConfiguration:
         """Settings should load with defaults."""
         settings = get_settings()
         assert settings.log_level == "INFO"
-        assert settings.timeout == 30000
+        assert settings.timeout == 60000
         assert settings.headless is True
         assert settings.wait_until == "domcontentloaded"
         assert settings.search_provider == "brave"

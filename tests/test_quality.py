@@ -310,3 +310,23 @@ def test_throttled_response_with_product_offer_and_readable_content_is_usable():
     html = f"<main><h1>Glass container</h1><p>{markdown}</p></main>"
     assert assess_quality(status_code=429, html=html, markdown=markdown, product_offer=True).is_usable
     assert not assess_quality(status_code=429, html=html, markdown=markdown).is_usable
+
+
+def test_short_block_notice_with_no_challenge_markup_is_bot_challenge() -> None:
+    md = (
+        "# Pardon Our Interruption\n\nAs you were browsing something about your browser made us think you were a bot. "
+        "There are a few reasons this might happen: you are a power user moving through this website with super-human "
+        "speed, you have disabled JavaScript in your web browser, or a third-party browser plugin is preventing "
+        "JavaScript from running. Additional information is available in this support article. "
+        "To regain access, please make sure that cookies and JavaScript are enabled before reloading the page."
+    )
+    html = f"<html><body><h1>Pardon Our Interruption</h1><p>{md}</p></body></html>"
+    q = assess_quality(status_code=200, html=html, markdown=md)
+    assert q.verdict == QualityVerdict.BOT_CHALLENGE
+    assert q.is_usable is False
+
+
+def test_long_article_quoting_a_block_notice_stays_ok() -> None:
+    md = "# Guide\n\nSites show 'unusual traffic' notices. " + " ".join(f"sentence{i}" for i in range(400))
+    q = assess_quality(status_code=200, html=_clean_html(400), markdown=md)
+    assert q.verdict == QualityVerdict.OK

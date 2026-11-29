@@ -59,7 +59,7 @@ Scrape a single URL synchronously. Returns scraped content in the requested form
   "formats": ["markdown", "html"],
   "onlyMainContent": true,
   "waitFor": 0,
-  "timeout": 30000,
+  "timeout": 60000,
   "includeTags": [".article-body"],
   "excludeTags": [".sidebar"],
   "mobile": false,
@@ -82,7 +82,7 @@ Scrape a single URL synchronously. Returns scraped content in the requested form
 | `formats` | string[] | `null` | Output formats. Supacrawl extras: `"images"`, `"branding"`, `"pdf"`, `"structuredData"` |
 | `onlyMainContent` | boolean | `true` | Extract main content area only |
 | `waitFor` | integer | `0` | Additional wait time in milliseconds after page load |
-| `timeout` | integer | `30000` | Page load timeout in milliseconds |
+| `timeout` | integer | `60000` | Page load timeout in milliseconds |
 | `includeTags` | string[] | `null` | CSS selectors for elements to include |
 | `excludeTags` | string[] | `null` | CSS selectors for elements to exclude |
 | `mobile` | boolean | `null` | Emulate a mobile viewport |
@@ -311,7 +311,7 @@ Discover URLs on a website synchronously. Returns a list of discovered links wit
   "includeSubdomains": false,
   "ignoreQueryParameters": false,
   "ignoreCache": false,
-  "timeout": 30000
+  "timeout": 60000
 }
 ```
 
@@ -324,7 +324,7 @@ Discover URLs on a website synchronously. Returns a list of discovered links wit
 | `includeSubdomains` | boolean | `false` | Include subdomain URLs |
 | `ignoreQueryParameters` | boolean | `false` | Remove query parameters from URLs |
 | `ignoreCache` | boolean | `false` | Bypass cached map results |
-| `timeout` | integer | `30000` | Timeout in milliseconds |
+| `timeout` | integer | `60000` | Timeout in milliseconds |
 
 **Response body:**
 
@@ -361,7 +361,7 @@ Search the web synchronously. Results are bucketed by source type (web, images, 
   "query": "python web scraping tutorial",
   "limit": 5,
   "sources": [{ "type": "web" }],
-  "timeout": 30000,
+  "timeout": 60000,
   "scrapeOptions": null,
   "timeRange": "week",
   "startDate": "2025-01-01",
@@ -377,7 +377,7 @@ Search the web synchronously. Results are bucketed by source type (web, images, 
 | `query` | string | required | Search query |
 | `limit` | integer | `5` | Maximum results per source type |
 | `sources` | array | `[{"type": "web"}]` | Source types. Accepts v2 objects `[{"type": "web"}]` or plain strings `["web"]`. Valid types: `"web"`, `"images"`, `"news"` |
-| `timeout` | integer | `30000` | Accepted for compatibility; providers apply their own timeouts |
+| `timeout` | integer | `60000` | Accepted for compatibility; providers apply their own timeouts |
 | `scrapeOptions` | object | `null` | `formats` and `onlyMainContent` for fetching result page content |
 | `timeRange` | string | `null` | Restrict results to the past `"day"`, `"week"`, `"month"`, or `"year"` (mapped per provider) |
 | `startDate` | string | `null` | Earliest result date (YYYY-MM-DD) |
@@ -501,7 +501,7 @@ Start an asynchronous batch scrape job. Scrapes multiple URLs with the same opti
   "formats": ["markdown"],
   "onlyMainContent": true,
   "waitFor": 0,
-  "timeout": 30000
+  "timeout": 60000
 }
 ```
 

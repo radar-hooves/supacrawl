@@ -50,7 +50,7 @@ class SupacrawlSettings(BaseMCPSettings):
     log_level: str = Field(default="INFO", description="Logging level")
 
     # Browser settings
-    timeout: int = Field(default=30000, ge=1000, le=300000, description="Page load timeout (ms)")
+    timeout: int = Field(default=60000, ge=1000, le=300000, description="Page load timeout (ms)")
     headless: bool = Field(default=True, description="Run browser in headless mode")
     user_agent: str | None = Field(default=None, description="Custom user agent string")
     wait_until: str = Field(

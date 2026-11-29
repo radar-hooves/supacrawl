@@ -93,7 +93,7 @@ class TestDefaults:
         req = ScrapeRequest.model_validate({"url": "https://example.com"})
         assert req.only_main_content is True
         assert req.wait_for == 0
-        assert req.timeout == 30000
+        assert req.timeout == 60000
         assert req.formats is None
         assert req.max_age is None
         assert req.store_in_cache is None

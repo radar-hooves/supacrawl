@@ -786,7 +786,7 @@ class BrowserManager:
                 Note: When stealth=True and headless is not explicitly set, defaults
                 to False (headful) because stealth mode is more effective headful.
                 Camoufox supports headless=True with humanize=True effectively.
-            timeout_ms: Page load timeout (default from SUPACRAWL_TIMEOUT env, or 30000)
+            timeout_ms: Page load timeout (default from SUPACRAWL_TIMEOUT env, or 60000)
             user_agent: User agent string (default from SUPACRAWL_USER_AGENT env)
             locale_config: LocaleConfig for browser locale/timezone settings
             stealth: Enable stealth mode via Patchright for anti-bot evasion.
@@ -833,7 +833,7 @@ class BrowserManager:
         else:
             self.headless = self._env_bool("SUPACRAWL_HEADLESS", True)
 
-        self.timeout_ms = timeout_ms or int(os.getenv("SUPACRAWL_TIMEOUT", "30000"))
+        self.timeout_ms = timeout_ms or int(os.getenv("SUPACRAWL_TIMEOUT", "60000"))
         # Only set user_agent if explicitly provided or env var is set
         # Otherwise let Playwright use its real browser UA (reduces fingerprint mismatch)
         # Note: Camoufox generates its own fingerprint, so user_agent is not set for it

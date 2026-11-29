@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -147,3 +148,26 @@ async def test_largest_product_is_compacted_before_losing_its_offer():
     kept_product, kept_offer = data["structured_data"]["json_ld"]
     assert kept_product["offers"] == product["offers"]
     assert kept_offer == offer
+
+
+async def test_max_chars_bounds_links_and_link_details_and_says_what_was_cut():
+    from supacrawl.models import PageLink
+
+    links = [f"https://example.com/p/{i}" for i in range(500)]
+    details = [PageLink(url=u, text=f"item {i}", context="", chrome=i < 400) for i, u in enumerate(links)]
+    client = MagicMock()
+    data = ScrapeData(links=links, link_details=details, metadata=ScrapeMetadata())
+    client.scrape_service.scrape = AsyncMock(return_value=ScrapeResult(success=True, data=data))
+
+    out = await supacrawl_scrape(client, url="https://example.com", formats=["links", "linkDetails"], max_chars=2000)
+
+    assert len(json.dumps(out["data"]["links"])) <= 2200
+    assert 0 < len(out["data"]["links"]) < 500
+    assert out["data"]["links"][0] == links[0]
+    kept = out["data"]["link_details"]
+    assert 0 < len(kept) < 500
+    assert kept[0]["chrome"] is False  # content links survive ahead of chrome
+    fields = out["truncation"]["fields"]
+    assert fields["links"]["total_items"] == 500 and fields["links"]["kept_items"] == len(out["data"]["links"])
+    assert fields["link_details"]["strategy"] == "content_first"
+    assert out["truncation"]["truncated"] is True

@@ -353,6 +353,15 @@ def link_maze_signal(markdown: str, page_url: str | None) -> tuple[float, float,
 _THIN_WORD_FLOOR = 50
 # Word count at which density confidence saturates: a substantial article.
 _DENSITY_SATURATION_WORDS = 300
+# A block notice is a short page; a long page that quotes one is content.
+_BLOCK_NOTICE_MAX_WORDS = 250
+_BLOCK_NOTICE_RE = re.compile(
+    r"pardon our interruption|made us think you were a (?:bot|robot)|unusual traffic"
+    r"|(?:verify|confirm) (?:that )?you(?: are|'re) (?:a )?(?:human|not a (?:bot|robot))"
+    r"|automated (?:access|queries|requests)|you (?:have been|are being) blocked"
+    r"|access (?:to this page )?(?:has been )?denied|request (?:has been )?blocked",
+    re.IGNORECASE,
+)
 # Prefix sampled for the binary/non-text ratio check (chars).
 _NON_PRINTABLE_SAMPLE = 8192
 # Non-printable ratio above this means the body is not readable text.
@@ -492,6 +501,10 @@ def _classify(
         return QualityVerdict.CAPTCHA, ["CAPTCHA challenge present with no usable content"]
     if challenge and word_count < _THIN_WORD_FLOOR:
         return QualityVerdict.BOT_CHALLENGE, ["anti-bot challenge fingerprint with no usable content"]
+    # A short page whose visible text is a block notice. Word count alone passes these (the notice
+    # explains itself at length), and the markup carries no CAPTCHA or challenge widget.
+    if word_count <= _BLOCK_NOTICE_MAX_WORDS and _BLOCK_NOTICE_RE.search(text):
+        return QualityVerdict.BOT_CHALLENGE, ["page text is an anti-bot block notice"]
 
     # A page whose content is a set of links (a letters page, a memo archive) is short of words by
     # nature. Past the challenge checks above, it is a page: only the tarpit check below can still

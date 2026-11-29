@@ -68,7 +68,7 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 @click.option(
     "--timeout",
     type=int,
-    default=30000,
+    default=60000,
     show_default=True,
     help="Page load timeout in ms",
 )

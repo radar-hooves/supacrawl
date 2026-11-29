@@ -225,7 +225,7 @@ async def get_capabilities_resource(api_client: "SupacrawlServices | None" = Non
             "timezone": settings.timezone,
         },
         "limits": {
-            "timeout_ms": {"min": 1000, "max": 300000, "default": 30000},
+            "timeout_ms": {"min": 1000, "max": 300000, "default": 60000},
             "crawl_limit": {"min": 1, "max": 1000, "default": 50},
             "search_limit": {"min": 1, "max": 100, "default": 5},
         },

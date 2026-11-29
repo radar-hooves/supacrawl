@@ -39,7 +39,7 @@ Every setting is a standing default; a per-request flag or API argument still ov
 
 | Group | Setting | Env var | Default | Notes |
 | --- | --- | --- | --- | --- |
-| browser | `timeout` | `SUPACRAWL_TIMEOUT` | `30000` | Page load timeout (ms), 1000–300000. |
+| browser | `timeout` | `SUPACRAWL_TIMEOUT` | `60000` | Page load timeout (ms), 1000–300000. |
 | browser | `headless` | `SUPACRAWL_HEADLESS` | `true` | Run without a visible window. |
 | browser | `wait_until` | `SUPACRAWL_WAIT_UNTIL` | `domcontentloaded` | `domcontentloaded` / `load` / `networkidle`. |
 | browser | `user_agent` | `SUPACRAWL_USER_AGENT` | _(engine default)_ | Override the User-Agent string. |
@@ -132,7 +132,7 @@ Privacy carries over from the local sink: only what `events.jsonl` contains is l
   "properties": {
     "timeout": {
       "type": "integer",
-      "default": 30000,
+      "default": 60000,
       "minimum": 1000,
       "maximum": 300000,
       "x-ui": {

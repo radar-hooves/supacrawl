@@ -42,7 +42,7 @@ supacrawl scrape URL [OPTIONS]
 - `-p, --prompt TEXT` - Extraction prompt (for json format)
 - `--only-main-content/--no-only-main-content` - Extract main content area only (default: true)
 - `--wait-for INT` - Additional wait time in milliseconds after page load (default: 0)
-- `--timeout INT` - Page load timeout in milliseconds (default: 30000)
+- `--timeout INT` - Page load timeout in milliseconds (default: 60000)
 - `-o, --output PATH` - Output file path (default: stdout). Use `.md`, `.json`, `.html`, `.png`, or `.pdf`
 - `--full-page/--no-full-page` - Capture full scrollable page for screenshots (default: true)
 - `-a, --actions PATH` - Path to JSON file containing page actions
@@ -718,7 +718,7 @@ supacrawl scrape https://example.com --language en-AU --timezone Australia/Sydne
 ### Browser Configuration
 
 - `SUPACRAWL_HEADLESS` - Run headless (default: `true`)
-- `SUPACRAWL_TIMEOUT` - Page load timeout in ms (default: `30000`)
+- `SUPACRAWL_TIMEOUT` - Page load timeout in ms (default: `60000`)
 - `SUPACRAWL_WAIT_UNTIL` - Default page load strategy (`commit`, `domcontentloaded`, `load`, `networkidle`; default: `domcontentloaded`)
 - `SUPACRAWL_ENGINE` - Default browser engine: `playwright`, `patchright`, `camoufox` (overridden by `--engine`)
 - `SUPACRAWL_PROXY` - Proxy URL (http/socks5)
