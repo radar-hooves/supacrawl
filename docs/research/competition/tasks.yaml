@@ -1,0 +1,164 @@
+# The standing task set for the supacrawl competition lens (see README.md).
+# Every task is a generic public page or a generic query; none identifies the household.
+# kind: page | doc | js | pdf | json | walled | search
+# anchors: strings that must all appear in what a tool delivered for the page to count as "reached"
+#   (mechanical, case-insensitive). must_contain: what a correct answer states (for the blind judge).
+# mirrors: the household domain class from the 30-day supacrawl-mcp telemetry that this task stands for.
+# volatile: the page's facts drift; re-verify must_contain before each run.
+tasks:
+  - id: f01-wiki-river
+    kind: page
+    mirrors: en.wikipedia.org
+    url: https://en.wikipedia.org/wiki/Brisbane_River
+    question: How long is the Brisbane River, and what body of water does it empty into?
+    must_contain: ["344 km", "Moreton Bay"]
+    anchors: ["Moreton Bay"]
+  - id: f02-wiki-long
+    kind: page
+    mirrors: en.wikipedia.org
+    url: https://en.wikipedia.org/wiki/Python_(programming_language)
+    question: Who created the Python programming language, and in what year was it first released?
+    must_contain: ["Guido van Rossum", "1991"]
+    anchors: ["Guido van Rossum"]
+  - id: f03-docs-hooks
+    kind: doc
+    mirrors: code.claude.com
+    url: https://code.claude.com/docs/en/hooks
+    question: Which Claude Code hook event fires before a tool call executes, and which fires when the user submits a prompt?
+    must_contain: ["PreToolUse", "UserPromptSubmit"]
+    anchors: ["PreToolUse", "UserPromptSubmit"]
+  - id: f04-docs-renovate
+    kind: doc
+    mirrors: docs.renovatebot.com
+    url: https://docs.renovatebot.com/configuration-options/
+    question: What is the default value of Renovate's prHourlyLimit option?
+    must_contain: ["2"]
+    anchors: ["Rate limit PRs to maximum"]
+  - id: f05-docs-blender
+    kind: doc
+    mirrors: docs.blender.org
+    url: https://docs.blender.org/api/current/bpy.ops.mesh.html
+    question: In Blender's Python API, what is the default value of the size parameter of bpy.ops.mesh.primitive_cube_add?
+    must_contain: ["2.0"]
+    anchors: ["primitive_cube_add"]
+  - id: f06-raw-readme
+    kind: page
+    mirrors: raw.githubusercontent.com
+    url: https://raw.githubusercontent.com/astral-sh/uv/main/README.md
+    question: How much faster than pip does the uv README claim uv is?
+    must_contain: ["10-100x faster"]
+    anchors: ["10-100x"]
+  - id: f07-arxiv-abs
+    kind: page
+    mirrors: arxiv.org
+    url: https://arxiv.org/abs/1706.03762
+    question: Who are the authors of this paper, and what is its title?
+    must_contain: ["Attention Is All You Need", "Vaswani", "Shazeer", "Parmar", "Uszkoreit", "Jones", "Gomez", "Kaiser", "Polosukhin"]
+    anchors: ["Attention Is All You Need"]
+  - id: f08-arxiv-pdf
+    kind: pdf
+    mirrors: arxiv.org
+    url: https://arxiv.org/pdf/1706.03762
+    question: What BLEU score does the big Transformer model reach on the WMT 2014 English-to-German translation task?
+    must_contain: ["28.4"]
+    anchors: ["28.4"]
+  - id: f09-json-crossref
+    kind: json
+    mirrors: api.crossref.org
+    url: https://api.crossref.org/works/10.1038/nature14539
+    question: What is the title of the work with this DOI, and in which journal was it published?
+    must_contain: ["Deep learning", "Nature"]
+    anchors: ["Deep learning"]
+  - id: f10-support-apple
+    kind: page
+    mirrors: support.apple.com
+    url: https://support.apple.com/en-au/108324
+    question: How do you reach the App Library on an iPhone running iOS 14 or later?
+    must_contain: ["swipe left on the Home Screen until the App Library appears"]
+    anchors: ["App Library"]
+  - id: f11-js-docs
+    kind: js
+    mirrors: docs.x.ai
+    url: https://docs.x.ai/docs/overview
+    question: According to the page, what are the context window and the input and output prices per million tokens of the flagship model it lists first?
+    must_contain: ["500k tokens", "$2.00", "$6.00"]
+    anchors: ["500k tokens"]
+    volatile: true
+  - id: f12-faq
+    kind: page
+    mirrors: grapheneos.org
+    url: https://grapheneos.org/faq
+    question: Which manufacturer's devices does GrapheneOS officially support?
+    must_contain: ["Google Pixel"]
+    anchors: ["Pixel"]
+  - id: w01-gov-bot-manager
+    kind: walled
+    mirrors: ato.gov.au
+    url: https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents
+    question: What marginal tax rate applies to a resident's taxable income between $45,001 and $135,000, and what is the tax-free threshold?
+    must_contain: ["30c for each $1 over $45,000 (30%)", "$18,200"]
+    anchors: ["18,200"]
+    volatile: true
+  - id: w02-video-watch
+    kind: walled
+    mirrors: youtube.com
+    url: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+    question: What is the title of this video and which channel published it?
+    must_contain: ["Never Gonna Give You Up", "Rick Astley"]
+    anchors: ["Never Gonna Give You Up"]
+  - id: w03-pmc-article
+    kind: walled
+    mirrors: pmc.ncbi.nlm.nih.gov
+    url: https://pmc.ncbi.nlm.nih.gov/articles/PMC3037419/
+    question: What is the title of this article and who is its author?
+    must_contain: ["Gene Ontology: tool for the unification of biology", "The Gene Ontology Consortium"]
+    anchors: ["unification of biology"]
+  - id: w04-forum
+    kind: walled
+    mirrors: reddit.com
+    url: https://www.reddit.com/r/learnpython/
+    question: What is this community for, and what is its name?
+    must_contain: ["r/learnpython", "learning the Python programming language"]
+    anchors: ["learnpython"]
+  - id: s01-search-docs
+    kind: search
+    mirrors: searches (docs lookups)
+    query: Renovate prHourlyLimit configuration option default
+    question: What is the default value of Renovate's prHourlyLimit option, and which site documents it?
+    must_contain: ["2", "docs.renovatebot.com"]
+    anchors: []
+  - id: s02-search-paper
+    kind: search
+    mirrors: searches (papers)
+    query: Attention Is All You Need transformer paper arxiv
+    question: Give the arXiv ID of the paper "Attention Is All You Need" and name its first author.
+    must_contain: ["1706.03762", "Vaswani"]
+    anchors: []
+  - id: s03-search-facts
+    kind: search
+    mirrors: searches (facts)
+    query: Nobel Prize in Physics 2018 laureates
+    question: Who won the 2018 Nobel Prize in Physics?
+    must_contain: ["Arthur Ashkin", "Gérard Mourou", "Donna Strickland"]
+    anchors: []
+  - id: s04-search-api
+    kind: search
+    mirrors: searches (API docs)
+    query: Blender Python API bpy.ops.mesh.primitive_cube_add parameters
+    question: Name the documentation site and page that describes bpy.ops.mesh.primitive_cube_add, and give the default value of its size parameter.
+    must_contain: ["docs.blender.org", "2.0"]
+    anchors: []
+  - id: s05-search-protocol
+    kind: search
+    mirrors: searches (protocol specs)
+    query: Model Context Protocol specification streamable HTTP transport
+    question: Which site hosts the Model Context Protocol specification, and which two standard transports does the current specification define?
+    must_contain: ["modelcontextprotocol.io", "stdio", "Streamable HTTP"]
+    anchors: []
+  - id: s06-search-release
+    kind: search
+    mirrors: searches (release facts)
+    query: Android 16 stable release date Pixel
+    question: When was Android 16 released to Pixel devices?
+    must_contain: ["June 10, 2025"]
+    anchors: []
