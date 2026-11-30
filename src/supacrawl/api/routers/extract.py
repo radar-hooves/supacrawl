@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from supacrawl.api.auth import get_api_key
 from supacrawl.api.dependencies import get_extract_service
 from supacrawl.api.jobs import JobStatus, JobStore, MaxJobsExceededError
-from supacrawl.api.models.common import ErrorResponse
+from supacrawl.api.models.common import ApiError
 from supacrawl.api.models.extract import (
     ExtractCreateResponse,
     ExtractRequest,
@@ -90,7 +90,7 @@ async def extract_create(
     request: Request,
     extract_service: ExtractService = Depends(get_extract_service),
     _api_key: str | None = Depends(get_api_key),
-) -> ExtractCreateResponse | ErrorResponse:
+) -> ExtractCreateResponse:
     """Start an async extract job and return its ID."""
     job_store = _get_job_store(request)
 
@@ -99,12 +99,12 @@ async def extract_create(
         try:
             schema_validator(req.schema_)
         except ValidationError as exc:
-            return ErrorResponse(error=exc.message)
+            raise ApiError(400, exc.message) from exc
 
     try:
         job = job_store.create_job(total=0)
     except MaxJobsExceededError as exc:
-        return ErrorResponse(error=str(exc))
+        raise ApiError(429, str(exc)) from exc
 
     kwargs = _build_extract_kwargs(req)
     task = asyncio.create_task(_run_extract(job.id, job_store, extract_service, kwargs))
@@ -118,13 +118,13 @@ async def extract_status(
     job_id: str,
     request: Request,
     _api_key: str | None = Depends(get_api_key),
-) -> ExtractStatusResponse | ErrorResponse:
+) -> ExtractStatusResponse:
     """Return the status of an extract job."""
     job_store = _get_job_store(request)
     job = job_store._jobs.get(job_id)
 
     if job is None:
-        return ErrorResponse(error=f"Job {job_id} not found")
+        raise ApiError(404, f"Job {job_id} not found")
 
     return ExtractStatusResponse(
         status=job.status.value,

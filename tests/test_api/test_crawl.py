@@ -115,6 +115,12 @@ class TestCrawlCreate:
         assert "id" in body
         assert isinstance(body["id"], str)
 
+    def test_a_full_job_store_answers_429(self, crawl_client: TestClient, crawl_app: FastAPI) -> None:
+        crawl_app.state.job_store._max_jobs = 0
+        resp = crawl_client.post("/crawl", json={"url": "https://example.com"})
+        assert resp.status_code == 429
+        assert resp.json()["success"] is False
+
     def test_missing_url_returns_400(self, crawl_client: TestClient) -> None:
         resp = crawl_client.post("/crawl", json={})
         assert resp.status_code == 400
@@ -133,7 +139,7 @@ class TestCrawlStatus:
 
     def test_job_not_found(self, crawl_client: TestClient) -> None:
         resp = crawl_client.get("/crawl/nonexistent")
-        assert resp.status_code == 200
+        assert resp.status_code == 404
         body = resp.json()
         assert body["success"] is False
         assert "not found" in body["error"]
@@ -191,7 +197,7 @@ class TestCrawlCancel:
 
     def test_cancel_nonexistent(self, crawl_client: TestClient) -> None:
         resp = crawl_client.delete("/crawl/nonexistent")
-        assert resp.status_code == 200
+        assert resp.status_code == 404
         body = resp.json()
         assert body["success"] is False
         assert "not found" in body["error"]

@@ -15,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from supacrawl.api.models.common import ErrorResponse
+from supacrawl.api.models.common import ApiError, ErrorResponse
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +83,11 @@ def create_app() -> FastAPI:
             status_code=400,
             content=ErrorResponse(error=str(exc)).model_dump(),
         )
+
+    @app.exception_handler(ApiError)
+    async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
+        """Answer a refused request with its status and the standard envelope."""
+        return JSONResponse(status_code=exc.status_code, content=ErrorResponse(error=exc.message).model_dump())
 
     @app.exception_handler(Exception)
     async def _generic_error(request: Request, exc: Exception) -> JSONResponse:
