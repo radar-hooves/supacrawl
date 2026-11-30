@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>supacrawl: open work</title>
-<meta name="description" content="Three product decisions from the holistic review wait on the operator.">
+<meta name="description" content="Two decisions from the 30/11 holistic review wait on the operator.">
 <style>
 /* A shift-handover sheet: what waits on him, by when, in columns that fill the width; then each thread folded to its state line. */
 :root {
@@ -131,13 +131,25 @@ No scripts, no external loads, no secret values, no names of anyone outside the 
 <header class="masthead">
 <p class="eyebrow">supacrawl</p>
 <h1>Open work</h1>
-<p class="updated">Updated <time datetime="2026-11-28">28/11/2026</time></p>
+<p class="updated">Updated <time datetime="2026-11-30">30/11/2026</time></p>
 </header>
 
 <section class="operator" aria-labelledby="for-the-operator">
 <h2 id="for-the-operator">For the operator</h2>
 
-<p>Nothing waits on the operator.</p>
+<section class="when today">
+<h3>Today</h3>
+<div class="asks">
+<article class="ask" data-id="strict-instance-caller" data-kind="decide" data-track="#200">
+<h4>Should the untrusted-caller agent be given the strict supacrawl, or should the strict instance be deleted?</h4>
+<p>The strict second supacrawl was built on 23/10 so that agent could search and fetch without reaching private addresses or running page scripts. The agent was never wired to it, so it has served no call, only a health probe that fails every 15 minutes. Wiring it is a change in that agent's own project (its server list, its tool allowance and one gateway row); deleting it is one compose row, and nothing else breaks. Recommended: wire it, since you said on 30/11 the agent exists to have supacrawl for general search. Detail: <code>docs/research/2026-11-30-holistic-review.md</code>.</p>
+</article>
+<article class="ask" data-id="captcha-solver" data-kind="decide" data-track="#200">
+<h4>Should the paid CAPTCHA solver be cut, as the agent command was?</h4>
+<p>It has been in since the first release, about 740 lines, is switched off everywhere, nobody has asked for it, and its results skip the quality check and the logs. Cutting it breaks one flag and one key for any outside user, and matches your 22/11 agent ruling and the product's own choice not to run a CAPTCHA farm. Keeping it means rebuilding it inside the main pipeline. Recommended: cut. Detail: <code>docs/research/2026-11-30-holistic-review.md</code>.</p>
+</article>
+</div>
+</section>
 </section>
 
 <section class="threads" aria-labelledby="threads">
@@ -150,6 +162,20 @@ No scripts, no external loads, no secret values, no names of anyone outside the 
 <p class="next" data-id="searxng-engine-attribution" data-untracked="Provider engine attribution is pending">Inspect the configured SearXNG instance’s engine result for the Wirecutter dry food storage container query.</p>
 <ul class="items">
 <li data-id="searxng-article-destination" data-untracked="Provider engine attribution is pending">Correct the engine’s URL mapping once it is identified. Explicit site paths already filter out homepage hits in Supacrawl.</li>
+</ul>
+</details>
+<details class="thread">
+<summary>
+<h3>Holistic review 30/11: packages</h3>
+<p class="state">Verdict refactor: one settings model, then one options object; the rest are single-module fixes. Master orders them.</p>
+</summary>
+<p class="next" data-id="review-30-11-live-faults" data-track="#200">Fix the reproduced live faults: shared-browser timeout, cache directory on scrape and crawl, engine availability checks, launch failure verdict, crawl singleton, map per-URL browser, Ollama client close, REST status and path leak, CLI stdout, the PubMed Central navigation failure.</p>
+<ul class="items">
+<li data-id="review-30-11-release" data-track="#200">Release to PyPI: 2026.11.4 is 48 commits behind main.</li>
+<li data-id="review-30-11-settings-model" data-track="#200">One settings model (SupacrawlConfig), read by health, capabilities, the LLM resource and the CLI; the tool list follows the instance's LLM.</li>
+<li data-id="review-30-11-options-model" data-track="#200">One ScrapeOptions object and one pipeline in services/scrape.py, behind tests that pin today's behaviour.</li>
+<li data-id="review-30-11-docs" data-track="#200">PRD rewrite to the 22/11 rulings, the packaged skill, llms.txt, configuration.md and the MCP prompts.</li>
+<li data-id="review-30-11-probe" data-track="#200">The fleet health probe (mcp-servers): verify_search off, and the strict instance's probe name if it stays.</li>
 </ul>
 </details>
 </section>

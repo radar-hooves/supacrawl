@@ -2,7 +2,7 @@
 
 Condensed from the maintainer's working review (tracked in #192). Security findings and the full evidence tables are kept out of this public repo.
 
-**1. What supacrawl promises a stranger (P01 and the README).**
+**1. What supacrawl promises a stranger (P01 and the README).** **Ruled 22/11/2026:** the README promises a CLI, library and REST from one install and the MCP server from the maintainer's image (`344ef11`); the P01 rewrite is still owed (see the 30/11 review).
 - **Today:**
   - The README's second line is "One `pip install` … a CLI, a Python library, a Firecrawl-compatible REST API and an MCP server over the same engine" (`README.md:9`). P01's headline metric is "MCP zero-config integration … a single JSON entry and no further setup" (`the product requirements document, line 66`; `features/mcp-server/F01-feature-intent.md:25,54`).
   - From PyPI the MCP server cannot start. It is built on mcp-common, which is private (`docs/mcp-server.md:7`; `mcp_launch.py:22-27` says so in one sentence).
@@ -11,7 +11,7 @@ Condensed from the maintainer's working review (tracked in #192). Security findi
 - **Cost:** your sentence; about five documents; no code.
 - **Against:** the MCP server is why P01 exists ("when my AI assistant needs the web, it should just work", `the product requirements document, line 13`). Without it, the public product is one more CLI reader. The other way keeps the promise: mcp-servers publishes mcp-common to PyPI. That is mcp-servers' call, and it makes a household framework public.
 
-**2. The `agent` command: keep or cut.**
+**2. The `agent` command: keep or cut.** **Ruled 22/11/2026:** cut (`344ef11`).
 - **Today:**
   - The command is `services/agent.py` (390 lines) and the `agent` command in `cli/agent.py` (lines 294-438). That file also holds the `search` and `llm-extract` commands, which stay. Both arrived in the initial release (`dc0e59b`).
   - It has two faults of its own: one failed page discards the whole run's result, and the compiled result ignores the schema.
@@ -22,7 +22,7 @@ Condensed from the maintainer's working review (tracked in #192). Security findi
 - **Cost:** about 535 lines (the service, the command and the `AgentService` export; no estate repo imports it) and `features/agent/` deleted, the product requirements document, line 44 and P09:77 struck, and one CHANGELOG line for public users.
 - **Against:** P01 lists Agent as a feature module. A stranger among the 373 monthly downloads may use it, and nothing would tell either of us before it breaks for them.
 
-**3. The #138 settings seam (the dashboard's half).**
+**3. The #138 settings seam (the dashboard's half).** **Ruled 22/11/2026:** the schema endpoint is cut (`344ef11`); the fold is still owed (see the 30/11 review, `2026-11-30-holistic-review.md`).
 - **Today:**
   - #138 built a TOML store with `x-ui` schema metadata and `GET /supacrawl/config/schema` (`api/routers/supacrawl.py:57`) for "the planned observability/control-plane GUI (a separate sub-project)". You closed it as shipped on 20/06.
   - Five months on, nothing in the estate calls the schema endpoint (`git grep` across every repo under `repos/`).
