@@ -34,7 +34,7 @@ For JavaScript-heavy pages, add wait time:
 supacrawl_scrape(
     url="https://spa-example.com",
     wait_for=3000,  # Wait 3 seconds for JS
-    timeout=60000   # Allow more time
+    timeout=120000  # Allow more time
 )
 ```
 

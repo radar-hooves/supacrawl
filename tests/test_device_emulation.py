@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import BrowserManager, PageContent, PageMetadata
 from supacrawl.services.scrape import ScrapeService
 
@@ -180,7 +181,6 @@ class TestScrapeServiceDevice:
         scrape completes successfully rather than relying on a swallowed exception.
         """
         service = ScrapeService(headless=True)
-        assert service._owns_browser is True
 
         fake_browser = MagicMock()
         fake_browser.__aenter__ = AsyncMock(return_value=fake_browser)
@@ -212,7 +212,7 @@ class TestScrapeServiceDevice:
         make_browser = MagicMock(return_value=fake_browser)
         with patch("supacrawl.services.scrape.BrowserManager", make_browser):
             result = await service.scrape(
-                "https://example.com", formats=["markdown"], device="iPhone 14", http_first=False
+                "https://example.com", ScrapeOptions(formats=["markdown"], device="iPhone 14", http_first=False)
             )
 
         fake_browser.fetch_page.assert_called_once()

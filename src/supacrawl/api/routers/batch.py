@@ -20,6 +20,7 @@ from supacrawl.api.models.batch import (
 from supacrawl.api.models.common import ErrorResponse
 from supacrawl.api.models.scrape import ScrapeRequest
 from supacrawl.api.routers.scrape import _build_service_kwargs, _scrape_result_to_response
+from supacrawl.models import ScrapeOptions
 from supacrawl.services import ScrapeService
 from supacrawl.services.batch import run_batch_scrape
 
@@ -40,7 +41,7 @@ def _batch_request_to_scrape_request(req: BatchScrapeRequest, url: str) -> Scrap
     The two models carry identical option fields, so the batch options are
     dumped by alias and re-validated as a ``ScrapeRequest`` for ``url``. This
     keeps ``_build_service_kwargs`` the single source of truth for how v2
-    options map onto ``ScrapeService.scrape``.
+    options map onto :class:`ScrapeOptions`.
     """
     data = req.model_dump(by_alias=True, exclude={"urls"})
     data["url"] = url
@@ -86,11 +87,11 @@ async def _run_batch_scrape(
         # options) and forward it verbatim, so batch honours every option the
         # single-URL /v1/scrape endpoint does (include/exclude tags, actions,
         # wait_for, proxy, headers, ...).
-        scrape_kwargs = _build_service_kwargs(_batch_request_to_scrape_request(req, req.urls[0])) if req.urls else {}
+        options = ScrapeOptions(**_build_service_kwargs(_batch_request_to_scrape_request(req, req.urls[0])))
         batch_result = await run_batch_scrape(
-            urls=req.urls,
+            req.urls,
+            options,
             scrape_service=scrape_service,
-            scrape_kwargs=scrape_kwargs,
             concurrency=5,
             retry=1,
             continue_on_error=True,

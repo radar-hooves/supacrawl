@@ -38,7 +38,7 @@ def _make_scrape_result(url: str = "https://example.com") -> ScrapeResult:
 def mock_batch_scrape_service() -> AsyncMock:
     """Return an ``AsyncMock`` whose ``.scrape()`` returns per-URL results."""
     mock = AsyncMock()
-    mock.scrape.side_effect = lambda url, **kw: _make_scrape_result(url)
+    mock.scrape.side_effect = lambda url, *_: _make_scrape_result(url)
     return mock
 
 
@@ -187,16 +187,17 @@ class TestBatchScrapeStatus:
 
         _wait_for_tasks(batch_client, job_id_opts)
 
-        # Verify the scrape service was called with translated kwargs
-        call_kwargs = mock_batch_scrape_service.scrape.call_args
-        assert call_kwargs is not None
-        assert call_kwargs.kwargs.get("only_main_content") is False
-        assert call_kwargs.kwargs.get("timeout") == 60000
-        assert call_kwargs.kwargs.get("formats") == ["markdown"]
-        assert call_kwargs.kwargs.get("wait_for") == 1500
-        assert call_kwargs.kwargs.get("include_tags") == ["article"]
-        assert call_kwargs.kwargs.get("exclude_tags") == ["nav"]
-        assert call_kwargs.kwargs.get("actions") == [{"type": "wait", "milliseconds": 100}]
+        # Verify the scrape service was called with the translated options
+        call = mock_batch_scrape_service.scrape.call_args
+        assert call is not None
+        options = call.args[1]
+        assert options.only_main_content is False
+        assert options.timeout == 60000
+        assert options.formats == ["markdown"]
+        assert options.wait_for == 1500
+        assert options.include_tags == ["article"]
+        assert options.exclude_tags == ["nav"]
+        assert options.actions == [{"type": "wait", "milliseconds": 100}]
 
 
 class TestBatchScrapeRichFields:
@@ -230,7 +231,7 @@ class TestBatchScrapeRichFields:
                 llm_extraction={"key": "value"},
             ),
         )
-        mock_batch_scrape_service.scrape.side_effect = lambda url, **kw: rich_result
+        mock_batch_scrape_service.scrape.side_effect = lambda url, *_: rich_result
 
         post_resp = batch_client.post(
             "/batch/scrape",
@@ -265,7 +266,7 @@ class TestBatchScrapeErrorHandling:
         """One URL fails; the other succeeds. Job still completes."""
         call_count = 0
 
-        async def _side_effect(url: str, **kwargs: object) -> ScrapeResult:
+        async def _side_effect(url: str, *_: object) -> ScrapeResult:
             nonlocal call_count
             call_count += 1
             if call_count == 1:

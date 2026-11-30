@@ -779,7 +779,7 @@ class BrowserManager:
                 Note: When stealth=True and headless is not explicitly set, defaults
                 to False (headful) because stealth mode is more effective headful.
                 Camoufox supports headless=True with humanize=True effectively.
-            timeout_ms: Page load timeout (default from SUPACRAWL_TIMEOUT env, or 60000)
+            timeout_ms: Page load timeout (default: the configured ``timeout``)
             user_agent: User agent string (default from SUPACRAWL_USER_AGENT env)
             locale_config: LocaleConfig for browser locale/timezone settings
             stealth: Enable stealth mode via Patchright for anti-bot evasion.
@@ -1464,11 +1464,13 @@ class BrowserManager:
         device: str | None = None,
         extra_headers: dict[str, str] | None = None,
         wait_for_selector: str | None = None,
+        timeout_ms: int | None = None,
     ) -> PageContent:
         """Fetch a page with browser rendering.
 
         Args:
             url: URL to fetch
+            timeout_ms: This page's load timeout, overriding the manager's own
             wait_for_spa: Wait for SPA content to stabilize
             spa_timeout_ms: Max time to wait for SPA stability
             wait_for_selector: Optional CSS selector to wait for before extracting
@@ -1548,7 +1550,8 @@ class BrowserManager:
             # navigation from here on (redirect hops included) is re-validated
             # by the route handler installed in _install_navigation_guard.
             await _install_navigation_guard(page)
-            response = await page.goto(url, wait_until=wait_until_resolved, timeout=self.timeout_ms)
+            timeout = timeout_ms or self.timeout_ms
+            response = await page.goto(url, wait_until=wait_until_resolved, timeout=timeout)
 
             # Wait for SPA stability if requested
             # Skip if using networkidle - it already waits for JS to finish
@@ -1560,7 +1563,7 @@ class BrowserManager:
             # Returns as soon as the selector appears; a timeout or invalid
             # selector is swallowed so the caller can re-check and escalate.
             if wait_for_selector:
-                selector_timeout = min(self.timeout_ms, EXPECT_SELECTOR_TIMEOUT_MS)
+                selector_timeout = min(timeout, EXPECT_SELECTOR_TIMEOUT_MS)
                 try:
                     await page.wait_for_selector(wait_for_selector, timeout=selector_timeout)
                 except Exception as e:
@@ -1571,7 +1574,7 @@ class BrowserManager:
             if actions:
                 from supacrawl.services.actions import ActionRunner
 
-                runner = ActionRunner(timeout_ms=self.timeout_ms)
+                runner = ActionRunner(timeout_ms=timeout)
                 action_results_list = await runner.run(page, actions)
                 LOGGER.debug(f"Executed {len(action_results_list)} actions")
 

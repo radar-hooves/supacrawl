@@ -11,30 +11,15 @@ import time
 from typing import Literal
 
 from supacrawl.benchmark.providers.base import ProviderOutput, SearchOutput
+from supacrawl.models import ScrapeFormat, ScrapeOptions
 from supacrawl.services.scrape import ScrapeService
 
 LOGGER = logging.getLogger(__name__)
 
-type _Format = Literal[
-    "markdown",
-    "html",
-    "rawHtml",
-    "links",
-    "linkDetails",
-    "screenshot",
-    "pdf",
-    "json",
-    "images",
-    "branding",
-    "structuredData",
-    "summary",
-    "changeTracking",
-]
-
 # Formats requested for every HTML page scrape — markdown for scoring, links
 # and images for density/count metrics, structuredData for JSON-LD detection.
-_HTML_FORMATS: list[_Format] = ["markdown", "links", "images", "structuredData"]
-_PDF_FORMATS: list[_Format] = ["markdown"]
+_HTML_FORMATS: list[ScrapeFormat] = ["markdown", "links", "images", "structuredData"]
+_PDF_FORMATS: list[ScrapeFormat] = ["markdown"]
 
 
 class SupacrawlProvider:
@@ -72,12 +57,7 @@ class SupacrawlProvider:
         t0 = time.monotonic()
         try:
             result = await self._service.scrape(
-                url,
-                formats=formats,
-                only_main_content=True,
-                parse_pdf=parse_pdf,
-                http_first=True,
-                timeout=30000,
+                url, ScrapeOptions(formats=formats, only_main_content=True, parse_pdf=parse_pdf, timeout=30000)
             )
         except Exception as exc:
             elapsed = (time.monotonic() - t0) * 1000

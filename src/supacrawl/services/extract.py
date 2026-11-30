@@ -173,11 +173,7 @@ class ExtractService:
             schema_validator(schema)
         client = await self._get_llm_client()
 
-        scrape_result = await self._scrape_service.scrape(
-            url=url,
-            formats=["markdown"],
-            only_main_content=True,
-        )
+        scrape_result = await self._scrape_service.scrape(url)
         if not scrape_result.success or not scrape_result.data:
             raise ProviderError(scrape_result.error or "Failed to scrape page", provider="scrape")
 

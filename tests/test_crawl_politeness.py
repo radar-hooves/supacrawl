@@ -25,7 +25,7 @@ def _map_service(links: list[str]) -> MagicMock:
 def _scrape_service(scraped: list[str]) -> MagicMock:
     """A stand-in ScrapeService that records every URL it is asked to scrape."""
 
-    async def fake_scrape(url: str, **kwargs: object) -> ScrapeResult:
+    async def fake_scrape(url: str, *_: object) -> ScrapeResult:
         scraped.append(url)
         return ScrapeResult(
             success=True,

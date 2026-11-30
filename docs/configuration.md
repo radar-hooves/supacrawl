@@ -31,7 +31,7 @@ supacrawl config path                # where the store lives
 
 ## Where settings are read
 
-One model, `Settings` (`supacrawl/config.py`), holds every environment key supacrawl reads, and no other module touches the environment. It resolves default < stored TOML < environment, and the browser, search providers, URL guards, LLM client, REST API, cache, telemetry and MCP server all read it, so `supacrawl_health` reports the values the services run on. A per-command flag still wins over it, and the CLI commands pass their own flag defaults (`--timeout 60000`), so for those the flag default beats the store and the environment. A stored or environment value that fails validation is dropped with a warning and the default stands.
+One model, `Settings` (`supacrawl/config.py`), holds every environment key supacrawl reads, and no other module touches the environment. It resolves default < stored TOML < environment, and the browser, search providers, URL guards, LLM client, REST API, cache, telemetry and MCP server all read it, so `supacrawl_health` reports the values the services run on. A per-request argument (a CLI flag, an MCP or REST field) still wins over it; one left unset falls through to it. Each scrape builds one `ScrapeOptions` (`supacrawl/models.py`) from the request plus `Settings`, and that object reaches every hop and escalation rung whole. A stored or environment value that fails validation is dropped with a warning and the default stands.
 
 ## Settings
 

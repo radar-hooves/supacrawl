@@ -25,12 +25,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
-from supacrawl.models import SearchResultItem, SearchSourceType
+from supacrawl.models import ScrapeOptions, SearchResultItem, SearchSourceType
 from supacrawl.services.search.duckduckgo import DuckDuckGoProvider
 from supacrawl.services.search.providers import ProviderChain
 from supacrawl.services.search.registry import build_provider_chain
 from supacrawl.services.search.searxng import SearXNGProvider
-from supacrawl.services.search.service import ScrapeOptions, SearchService
+from supacrawl.services.search.service import SearchService
 
 _BROKEN_SEARXNG = {
     "results": [],

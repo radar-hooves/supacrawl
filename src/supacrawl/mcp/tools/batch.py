@@ -13,7 +13,8 @@ from api_common.correlation import generate_correlation_id
 from pydantic import Field
 
 from supacrawl.mcp.exceptions import SupacrawlValidationError, log_tool_exception, map_exception
-from supacrawl.mcp.validators import validate_urls
+from supacrawl.mcp.validators import validate_timeout, validate_urls
+from supacrawl.models import SCRAPE_DEFAULTS, ScrapeOptions
 from supacrawl.services.batch import run_batch_scrape
 from supacrawl.services.registry import SupacrawlServices
 
@@ -44,10 +45,17 @@ async def supacrawl_batch(
         ),
     ] = None,
     only_main_content: Annotated[
-        bool, Field(description="Extract only main content, excluding nav/footer/sidebars.")
-    ] = True,
-    timeout: Annotated[int, Field(description="Per-page load timeout in ms (default: 60000).")] = 60000,
-    max_age: Annotated[int, Field(description="Cache freshness in seconds; 0 = always fetch fresh (default).")] = 0,
+        bool | None,
+        Field(
+            description="Extract only main content, excluding nav/footer/sidebars (default: the configured setting, on)."
+        ),
+    ] = None,
+    timeout: Annotated[
+        int | None, Field(description="Per-page load timeout in ms (default: the configured timeout).")
+    ] = None,
+    max_age: Annotated[
+        int, Field(description="Cache freshness in seconds; 0 = always fetch fresh (default).")
+    ] = SCRAPE_DEFAULTS["max_age"],
     concurrency: Annotated[int, Field(description="Maximum number of pages scraped simultaneously (default: 5).")] = 5,
     retry: Annotated[int, Field(description="Maximum attempts per URL; 1 = one try with no retry (default).")] = 1,
     continue_on_error: Annotated[
@@ -96,7 +104,7 @@ async def supacrawl_batch(
             - branding: Brand identity (colours, fonts, logo)
             - summary: LLM-generated 2–3 sentence summary
         only_main_content: Extract only main content, excluding nav/footer/sidebars.
-        timeout: Per-page load timeout in ms (default: 60000).
+        timeout: Per-page load timeout in ms (default: the configured timeout).
         max_age: Cache freshness in seconds; 0 = always fetch fresh (default).
         concurrency: Maximum number of pages scraped simultaneously (default: 5).
         retry: Maximum attempts per URL; 1 = one try with no retry (default).
@@ -142,19 +150,20 @@ async def supacrawl_batch(
     try:
         validated_urls = validate_urls(urls, "urls", min_count=1, max_count=100)
 
-        resolved_formats: list[str] = list(formats) if formats else ["markdown"]
-
-        batch_result = await run_batch_scrape(
-            urls=validated_urls,
-            scrape_service=api_client.scrape_service,
-            formats=resolved_formats,
+        options = ScrapeOptions(
+            formats=formats or ["markdown"],
             only_main_content=only_main_content,
-            timeout=timeout,
+            timeout=validate_timeout(timeout, "timeout"),
             max_age=max_age,
+            headers=headers,
+        )
+        batch_result = await run_batch_scrape(
+            validated_urls,
+            options,
+            scrape_service=api_client.scrape_service,
             concurrency=concurrency,
             retry=retry,
             continue_on_error=continue_on_error,
-            headers=headers,
         )
 
         results: list[dict[str, Any]] = []

@@ -52,11 +52,7 @@ async def supacrawl_summary(
     client = LLMClient(load_llm_config())
 
     try:
-        scrape_result = await api_client.scrape_service.scrape(
-            url=validated_url,
-            formats=["markdown"],
-            only_main_content=True,
-        )
+        scrape_result = await api_client.scrape_service.scrape(validated_url)
         page = scrape_result.data if scrape_result.success else None
         if page is None or not (page.markdown or "").strip():
             raise ProviderError(

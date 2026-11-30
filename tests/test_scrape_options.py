@@ -12,13 +12,12 @@ from typing import Any
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services import scrape as scrape_module
 from supacrawl.services.actions import Action
 from supacrawl.services.browser import PageContent, PageMetadata
 from supacrawl.services.converter import MarkdownConverter
 from supacrawl.services.scrape import ScrapeService
-
-pytestmark = pytest.mark.asyncio
 
 _BLOCKED = "<html><body><h1>Access Denied</h1><p>You have been blocked.</p></body></html>"
 _GOOD = "<html><body><main><p>" + " ".join(f"word{i}" for i in range(200)) + "</p></main></body></html>"
@@ -99,8 +98,8 @@ class _RecordingConverter(MarkdownConverter):
         return super().convert(html, **kwargs)
 
 
-def _service(calls: _Calls, tmp_path: Path, **kwargs: Any) -> ScrapeService:
-    return ScrapeService(converter=_RecordingConverter(calls), cache_dir=tmp_path, **kwargs)
+def _service(calls: _Calls, tmp_path: Path) -> ScrapeService:
+    return ScrapeService(converter=_RecordingConverter(calls), cache_dir=tmp_path)
 
 
 _ACTIONS = [Action(type="wait", milliseconds=1)]
@@ -108,6 +107,7 @@ _ACTIONS = [Action(type="wait", milliseconds=1)]
 # (option, value, extra scrape arguments, where the value lands, what each attempt must see)
 _CASES: list[tuple[str, Any, dict[str, Any], str, Any]] = [
     ("timeout", 7000, {}, "browser:timeout_ms", None),
+    ("proxy", "http://proxy.example:8080", {}, "browser:proxy", None),
     ("wait_for", 20000, {}, "fetch:spa_timeout_ms", None),
     ("wait_until", "networkidle", {}, "fetch:wait_until", None),
     ("screenshot_full_page", False, {"formats": ["markdown", "screenshot"]}, "fetch:screenshot_full_page", None),
@@ -147,7 +147,7 @@ async def test_an_option_reaches_every_attempt_unchanged(
     calls: _Calls, tmp_path: Path, option: str, value: Any, extra: dict[str, Any], where: str, expected: Any
 ) -> None:
     kwargs = {"http_first": False, **extra, option: value}
-    result = await _service(calls, tmp_path).scrape(_URL, **kwargs)
+    result = await _service(calls, tmp_path).scrape(_URL, ScrapeOptions(**kwargs))
 
     assert result.quality is not None and result.quality.attempts == 4
     observed = _observed(calls, where)
@@ -159,26 +159,64 @@ async def test_an_option_reaches_every_attempt_unchanged(
 
 
 async def test_max_age_reaches_the_cache_write(calls: _Calls, tmp_path: Path) -> None:
-    await _service(calls, tmp_path).scrape(_URL, http_first=False, max_age=900)
+    await _service(calls, tmp_path).scrape(_URL, ScrapeOptions(http_first=False, max_age=900))
 
     assert calls.cache_sets == [900]
 
 
 async def test_escalate_false_stops_after_one_attempt(calls: _Calls, tmp_path: Path) -> None:
-    result = await _service(calls, tmp_path).scrape(_URL, http_first=False, escalate=False)
+    result = await _service(calls, tmp_path).scrape(_URL, ScrapeOptions(http_first=False, escalate=False))
 
     assert result.quality is not None and result.quality.attempts == 1
     assert len(calls.browsers) == 1
 
 
 async def test_a_pinned_engine_reaches_the_browser_and_holds(calls: _Calls, tmp_path: Path) -> None:
-    await _service(calls, tmp_path).scrape(_URL, http_first=False, engine="patchright")
+    await _service(calls, tmp_path).scrape(_URL, ScrapeOptions(http_first=False, engine="patchright"))
 
     assert [b["engine"] for b in calls.browsers] == ["patchright"]
 
 
 async def test_stealth_reaches_the_first_browser(calls: _Calls, tmp_path: Path) -> None:
-    await _service(calls, tmp_path, stealth=True).scrape(_URL, http_first=False)
+    await _service(calls, tmp_path).scrape(_URL, ScrapeOptions(http_first=False, stealth=True))
 
     assert calls.browsers[0]["stealth"] is True
     assert [b["engine"] for b in calls.browsers] == [None, "camoufox", "camoufox"]
+
+
+async def test_a_callers_timeout_reaches_the_shared_browser(calls: _Calls, tmp_path: Path) -> None:
+    shared = scrape_module.BrowserManager(timeout_ms=60000)
+    service = ScrapeService(browser=shared, converter=_RecordingConverter(calls), cache_dir=tmp_path)
+
+    await service.scrape(_URL, ScrapeOptions(http_first=False, escalate=False, timeout=7000))
+
+    assert len(calls.browsers) == 1, "the shared browser served the attempt"
+    assert [f.get("timeout_ms") for f in calls.fetches] == [7000]
+
+
+def test_an_unset_cli_flag_falls_through_to_the_store_and_the_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from click.testing import CliRunner
+
+    from supacrawl.cli import app
+    from supacrawl.models import ScrapeData, ScrapeMetadata, ScrapeResult
+
+    seen: list[ScrapeOptions] = []
+
+    async def scrape(self: ScrapeService, url: str, options: ScrapeOptions) -> ScrapeResult:
+        seen.append(options)
+        return ScrapeResult(success=True, data=ScrapeData(markdown="ok", metadata=ScrapeMetadata()))
+
+    monkeypatch.setattr(ScrapeService, "scrape", scrape)
+    store = tmp_path / "config.toml"
+    store.write_text("only_main_content = false\n")
+    monkeypatch.setenv("SUPACRAWL_CONFIG_PATH", str(store))
+    monkeypatch.setenv("SUPACRAWL_TIMEOUT", "5000")
+
+    unset = CliRunner().invoke(app, ["scrape", "https://example.com"])
+    flagged = CliRunner().invoke(app, ["scrape", "https://example.com", "--timeout", "9000", "--only-main-content"])
+
+    assert unset.exit_code == 0 and flagged.exit_code == 0, unset.output + flagged.output
+    assert (seen[0].timeout, seen[0].only_main_content) == (5000, False)
+    assert (seen[1].timeout, seen[1].only_main_content) == (9000, True)

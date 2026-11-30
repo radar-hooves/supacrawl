@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from supacrawl.api.models.scrape import ScrapeRequest
 from supacrawl.api.routers.scrape import _build_service_kwargs, _translate_proxy
+from supacrawl.models import ScrapeOptions
 
 # Proxy translation
 
@@ -91,11 +92,12 @@ class TestDefaults:
 
     def test_defaults_applied(self) -> None:
         req = ScrapeRequest.model_validate({"url": "https://example.com"})
-        assert req.only_main_content is True
-        assert req.wait_for == 0
-        assert req.timeout == 60000
-        assert req.formats is None
-        assert req.max_age is None
+        options = ScrapeOptions(**_build_service_kwargs(req))
+        assert options.only_main_content is True
+        assert options.wait_for == 0
+        assert options.timeout == 60000
+        assert options.formats == ["markdown"]
+        assert options.max_age == 0
         assert req.store_in_cache is None
 
 
@@ -139,8 +141,7 @@ class TestServiceKwargsViaClient:
             "/scrape",
             json={"url": "https://example.com", "maxAge": 120000},
         )
-        call_kwargs = mock_scrape_service.scrape.call_args.kwargs
-        assert call_kwargs["max_age"] == 120
+        assert mock_scrape_service.scrape.call_args.args[1].max_age == 120
 
     def test_proxy_url_passed_through_via_client(self, client: TestClient, mock_scrape_service: AsyncMock) -> None:
         """A concrete proxy URL reaches ScrapeService.scrape() as a string (regression for #112)."""
@@ -148,8 +149,7 @@ class TestServiceKwargsViaClient:
             "/scrape",
             json={"url": "https://example.com", "proxy": "http://user:pass@proxy-host:8080"},
         )
-        call_kwargs = mock_scrape_service.scrape.call_args.kwargs
-        assert call_kwargs["proxy"] == "http://user:pass@proxy-host:8080"
+        assert mock_scrape_service.scrape.call_args.args[1].proxy == "http://user:pass@proxy-host:8080"
 
     def test_managed_proxy_keyword_dropped_via_client(self, client: TestClient, mock_scrape_service: AsyncMock) -> None:
         """Unsupported v2 managed-proxy keywords are not forwarded to the service."""
@@ -157,5 +157,4 @@ class TestServiceKwargsViaClient:
             "/scrape",
             json={"url": "https://example.com", "proxy": "basic"},
         )
-        call_kwargs = mock_scrape_service.scrape.call_args.kwargs
-        assert "proxy" not in call_kwargs
+        assert mock_scrape_service.scrape.call_args.args[1].proxy is None

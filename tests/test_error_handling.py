@@ -2,6 +2,7 @@
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import BrowserManager
 from supacrawl.services.scrape import ScrapeService
 
@@ -17,7 +18,7 @@ class TestErrorHandling:
         # dead host fails fast instead of waiting out the 30s default twice.
         async with BrowserManager(timeout_ms=3000) as browser:
             service = ScrapeService(browser=browser)
-            result = await service.scrape("https://this-domain-does-not-exist-12345.com", timeout=3000)
+            result = await service.scrape("https://this-domain-does-not-exist-12345.com", ScrapeOptions(timeout=3000))
 
         # Should fail gracefully with error
         assert not result.success
@@ -54,7 +55,7 @@ class TestErrorHandling:
             service = ScrapeService(browser=browser)
             # 192.0.2.1 (reserved TEST-NET-1) is non-routable; a short timeout on
             # both the HTTP-first fetch and the browser avoids a ~60s connect hang.
-            result = await service.scrape("https://192.0.2.1", timeout=3000)
+            result = await service.scrape("https://192.0.2.1", ScrapeOptions(timeout=3000))
 
         # Should fail gracefully (192.0.2.1 is reserved TEST-NET-1)
         assert not result.success
@@ -77,7 +78,9 @@ class TestErrorHandling:
         async with BrowserManager(timeout_ms=5000) as browser:
             service = ScrapeService(browser=browser)
             # Try a URL that should return 404
-            result = await service.scrape("https://example.com/this-page-does-not-exist-12345", timeout=5000)
+            result = await service.scrape(
+                "https://example.com/this-page-does-not-exist-12345", ScrapeOptions(timeout=5000)
+            )
 
         # Should either succeed (some 404 pages are valid HTML) or fail gracefully
         assert hasattr(result, "success")
@@ -93,7 +96,7 @@ class TestErrorHandling:
         """Test very short timeout causes graceful failure."""
         async with BrowserManager(timeout_ms=1) as browser:
             service = ScrapeService(browser=browser)
-            result = await service.scrape("https://example.com", timeout=1)
+            result = await service.scrape("https://example.com", ScrapeOptions(timeout=1))
 
         # Should timeout and fail gracefully
         # May succeed if page loads extremely fast, but that's okay

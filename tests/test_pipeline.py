@@ -2,6 +2,7 @@
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import BrowserManager
 from supacrawl.services.crawl import CrawlService
 from supacrawl.services.map import MapService
@@ -56,7 +57,7 @@ class TestCompletePipeline:
         """Test scraping with multiple output formats."""
         async with BrowserManager() as browser:
             service = ScrapeService(browser=browser)
-            result = await service.scrape("https://example.com", formats=["markdown", "html", "rawHtml"])
+            result = await service.scrape("https://example.com", ScrapeOptions(formats=["markdown", "html", "rawHtml"]))
 
         assert result.success
         assert result.data is not None
@@ -81,7 +82,7 @@ class TestCompletePipeline:
         async with BrowserManager() as browser:
             service = ScrapeService(browser=browser)
             # Use a reasonable timeout
-            result = await service.scrape("https://example.com", timeout=30000)
+            result = await service.scrape("https://example.com", ScrapeOptions(timeout=30000))
 
         # Should either succeed or fail gracefully
         assert hasattr(result, "success")

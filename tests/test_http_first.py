@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.detection import (
     _JS_SHELL_MAX_VISIBLE_TEXT,
     _MIN_BODY_TEXT_LENGTH,
@@ -189,31 +190,33 @@ class TestHttpFirstEligible:
     """The cheap-path gate on ScrapeService."""
 
     def test_eligible_for_plain_markdown(self) -> None:
-        assert ScrapeService()._http_first_eligible(["markdown"], None, None, None) is True
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"])) is True
 
     def test_eligible_with_explicit_playwright_engine(self) -> None:
-        assert ScrapeService()._http_first_eligible(["markdown"], None, "playwright", None) is True
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"], engine="playwright")) is True
 
     def test_ineligible_for_screenshot(self) -> None:
-        assert ScrapeService()._http_first_eligible(["screenshot"], None, None, None) is False
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["screenshot"])) is False
 
     def test_ineligible_for_pdf_capture(self) -> None:
-        assert ScrapeService()._http_first_eligible(["pdf"], None, None, None) is False
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["pdf"])) is False
 
     def test_ineligible_with_actions(self) -> None:
-        assert ScrapeService()._http_first_eligible(["markdown"], [{"type": "wait"}], None, None) is False
+        assert (
+            ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"], actions=[{"type": "wait"}])) is False
+        )
 
     def test_ineligible_with_device(self) -> None:
-        assert ScrapeService()._http_first_eligible(["markdown"], None, None, "iPhone 14") is False
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"], device="iPhone 14")) is False
 
     def test_ineligible_with_stealth(self) -> None:
-        assert ScrapeService(stealth=True)._http_first_eligible(["markdown"], None, None, None) is False
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"], stealth=True)) is False
 
     def test_ineligible_with_camoufox_engine(self) -> None:
-        assert ScrapeService()._http_first_eligible(["markdown"], None, "camoufox", None) is False
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"], engine="camoufox")) is False
 
-    def test_ineligible_with_service_default_engine(self) -> None:
-        assert ScrapeService(engine="patchright")._http_first_eligible(["markdown"], None, None, None) is False
+    def test_ineligible_with_patchright_engine(self) -> None:
+        assert ScrapeService._http_first_eligible(ScrapeOptions(formats=["markdown"], engine="patchright")) is False
 
 
 @pytest.mark.asyncio
@@ -225,31 +228,8 @@ class TestTryHttpFirst:
             return fetched
 
         monkeypatch.setattr("supacrawl.services.scrape.fetch_static", fake_fetch)
-        service = ScrapeService()
-        kwargs: dict[str, object] = {
-            "url": "https://example.com",
-            "formats": ["markdown"],
-            "timeout": 30000,
-            "only_main_content": True,
-            "include_tags": None,
-            "exclude_tags": None,
-            "content_mode": 0.5,
-            "query": None,
-            "expand_iframes": "same-origin",
-            "headers": None,
-            "proxy": None,
-            "json_schema": None,
-            "json_prompt": None,
-            "wants_change_tracking": False,
-            "previous_entry": None,
-            "change_tracking_modes": None,
-            "max_age": 0,
-            "cache_variant": None,
-            "expect": None,
-            "parse_pdf": None,
-        }
-        kwargs.update(overrides)
-        return await service._try_http_first(**kwargs)  # type: ignore[arg-type]
+        options = ScrapeOptions(timeout=30000, parse_pdf=None, **overrides)  # type: ignore[arg-type]
+        return await ScrapeService()._try_http_first("https://example.com", options, None)
 
     async def test_page_with_robots_meta_is_served(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Regression: a normal page carrying ``<meta name="robots">`` (matched by
@@ -591,7 +571,7 @@ async def test_search_shell_and_homepage_redirect_fail_quality(redirected):
     fetched.url = "https://example.com/" if redirected else url
 
     with patch("supacrawl.services.scrape.fetch_static", AsyncMock(return_value=fetched)):
-        result = await ScrapeService().scrape(url, escalate=False)
+        result = await ScrapeService().scrape(url, ScrapeOptions(escalate=False))
 
     assert not result.success
     assert result.quality.verdict == "wrong_page"

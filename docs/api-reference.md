@@ -80,9 +80,9 @@ Scrape a single URL synchronously. Returns scraped content in the requested form
 | --- | --- | --- | --- |
 | `url` | string | required | URL to scrape |
 | `formats` | string[] | `null` | Output formats. Supacrawl extras: `"images"`, `"branding"`, `"pdf"`, `"structuredData"` |
-| `onlyMainContent` | boolean | `true` | Extract main content area only |
+| `onlyMainContent` | boolean | the `only_main_content` setting (`true`) | Extract main content area only |
 | `waitFor` | integer | `0` | Additional wait time in milliseconds after page load |
-| `timeout` | integer | `60000` | Page load timeout in milliseconds |
+| `timeout` | integer | the `timeout` setting (`60000`) | Page load timeout in milliseconds |
 | `includeTags` | string[] | `null` | CSS selectors for elements to include |
 | `excludeTags` | string[] | `null` | CSS selectors for elements to exclude |
 | `mobile` | boolean | `null` | Emulate a mobile viewport |

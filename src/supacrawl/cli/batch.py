@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import click
 
 from supacrawl.cli._common import app, parse_header_string, parse_headers_env
+from supacrawl.models import SCRAPE_DEFAULTS, ScrapeOptions
 
 if TYPE_CHECKING:
     from supacrawl.services.batch import BatchScrapeResult
@@ -135,9 +136,8 @@ def _output_path_for_url(output_dir: Path, url: str, ext: str, existing: set[str
 @click.option(
     "--timeout",
     type=int,
-    default=60000,
-    show_default=True,
-    help="Per-page load timeout in ms.",
+    default=None,
+    help="Per-page load timeout in ms.  [default: the configured timeout]",
 )
 @click.option(
     "--retry",
@@ -154,7 +154,7 @@ def _output_path_for_url(output_dir: Path, url: str, ext: str, existing: set[str
 )
 @click.option(
     "--stealth/--no-stealth",
-    default=False,
+    default=None,
     help="Enable Patchright stealth mode (requires supacrawl[stealth]).",
 )
 @click.option(
@@ -180,7 +180,7 @@ def _output_path_for_url(output_dir: Path, url: str, ext: str, existing: set[str
 @click.option(
     "--max-age",
     type=int,
-    default=0,
+    default=SCRAPE_DEFAULTS["max_age"],
     show_default=True,
     help="Cache freshness in seconds (0 = no cache).",
 )
@@ -196,10 +196,10 @@ def batch(
     output_dir: Path | None,
     formats: tuple[str, ...],
     concurrency: int,
-    timeout: int,
+    timeout: int | None,
     retry: int,
     continue_on_error: bool,
-    stealth: bool,
+    stealth: bool | None,
     proxy: str | None,
     engine: str | None,
     headers: tuple[str, ...],
@@ -225,7 +225,7 @@ def batch(
         supacrawl batch urls.txt
         supacrawl batch urls.txt -o ./output
         supacrawl batch - < urls.txt --json
-        supacrawl batch urls.txt --concurrency 10 --timeout 60000
+        supacrawl batch urls.txt --concurrency 10 --timeout 90000
         supacrawl batch urls.txt --retry 2 --no-continue-on-error
         cat urls.txt | supacrawl batch --json
     """
@@ -274,22 +274,24 @@ def batch(
         from supacrawl.services.strategy_memory import StrategyStore
         from supacrawl.telemetry import MetricsSink
 
-        result = await run_batch_scrape(
-            urls=urls,
+        options = ScrapeOptions(
             formats=formats_list,
             timeout=timeout,
             max_age=max_age,
-            concurrency=concurrency,
-            retry=retry,
-            continue_on_error=continue_on_error,
             headers=resolved_headers,
             proxy=proxy,
             engine=engine,
             stealth=stealth,
+        )
+        return await run_batch_scrape(
+            urls,
+            options,
+            concurrency=concurrency,
+            retry=retry,
+            continue_on_error=continue_on_error,
             strategy_store=StrategyStore.default(),
             telemetry=MetricsSink.default(),
         )
-        return result
 
     batch_result: BatchScrapeResult | None
     try:

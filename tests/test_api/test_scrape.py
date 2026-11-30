@@ -77,8 +77,7 @@ class TestScrapeEndpoint:
         """The service receives the requested URL."""
         client.post("/scrape", json={"url": "https://example.com"})
         mock_scrape_service.scrape.assert_awaited_once()
-        call_kwargs = mock_scrape_service.scrape.call_args
-        assert call_kwargs.kwargs["url"] == "https://example.com"
+        assert mock_scrape_service.scrape.call_args.args[0] == "https://example.com"
 
     def test_formats_passed_through(self, client: TestClient, mock_scrape_service: AsyncMock) -> None:
         """Requested formats are forwarded to the service."""
@@ -86,8 +85,7 @@ class TestScrapeEndpoint:
             "/scrape",
             json={"url": "https://example.com", "formats": ["markdown", "html"]},
         )
-        call_kwargs = mock_scrape_service.scrape.call_args.kwargs
-        assert call_kwargs["formats"] == ["markdown", "html"]
+        assert mock_scrape_service.scrape.call_args.args[1].formats == ["markdown", "html"]
 
     def test_missing_url_returns_400(self, client: TestClient) -> None:
         """Omitting ``url`` triggers a 400 Bad Request."""

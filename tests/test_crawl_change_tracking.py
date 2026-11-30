@@ -14,6 +14,7 @@ from supacrawl.models import (
     MapResult,
     ScrapeData,
     ScrapeMetadata,
+    ScrapeOptions,
     ScrapeResult,
 )
 from supacrawl.services.crawl import CrawlService
@@ -76,7 +77,7 @@ class TestCrawlChangeTracking:
         statuses: list[Literal["new", "same", "changed", "removed"]] = ["new", "changed", "same"]
         call_count = 0
 
-        async def fake_scrape(url: str, **kwargs: object) -> ScrapeResult:
+        async def fake_scrape(url: str, *_: object) -> ScrapeResult:
             nonlocal call_count
             result = _make_scrape_result(url, statuses[call_count])
             call_count += 1
@@ -119,7 +120,7 @@ class TestCrawlChangeTracking:
 
         mock_map.map = fake_map
 
-        async def fake_scrape(url: str, **kwargs: object) -> ScrapeResult:
+        async def fake_scrape(url: str, *_: object) -> ScrapeResult:
             return _make_scrape_result(url)
 
         mock_scrape.scrape = fake_scrape
@@ -157,10 +158,10 @@ class TestCrawlChangeTracking:
 
         mock_map.map = fake_map
 
-        captured_kwargs: list[dict] = []
+        captured: list[ScrapeOptions] = []
 
-        async def fake_scrape(url: str, **kwargs: object) -> ScrapeResult:
-            captured_kwargs.append(kwargs)
+        async def fake_scrape(url: str, options: ScrapeOptions) -> ScrapeResult:
+            captured.append(options)
             return _make_scrape_result(url, "new")
 
         mock_scrape.scrape = fake_scrape
@@ -179,8 +180,8 @@ class TestCrawlChangeTracking:
         ):
             pass
 
-        assert len(captured_kwargs) == 1
-        assert captured_kwargs[0]["change_tracking_modes"] == ["git-diff"]
+        assert len(captured) == 1
+        assert captured[0].change_tracking_modes == ["git-diff"]
 
     @pytest.mark.asyncio
     async def test_change_tracking_adds_format_to_scrape(self) -> None:
@@ -198,10 +199,10 @@ class TestCrawlChangeTracking:
 
         mock_map.map = fake_map
 
-        captured_kwargs: list[dict] = []
+        captured: list[ScrapeOptions] = []
 
-        async def fake_scrape(url: str, **kwargs: object) -> ScrapeResult:
-            captured_kwargs.append(kwargs)
+        async def fake_scrape(url: str, options: ScrapeOptions) -> ScrapeResult:
+            captured.append(options)
             return _make_scrape_result(url, "new")
 
         mock_scrape.scrape = fake_scrape
@@ -219,8 +220,8 @@ class TestCrawlChangeTracking:
         ):
             pass
 
-        assert len(captured_kwargs) == 1
-        assert "changeTracking" in captured_kwargs[0]["formats"]
+        assert len(captured) == 1
+        assert "changeTracking" in captured[0].formats
 
     @pytest.mark.asyncio
     async def test_change_summary_excludes_zero_counts(self) -> None:
@@ -240,7 +241,7 @@ class TestCrawlChangeTracking:
 
         call_count = 0
 
-        async def fake_scrape(url: str, **kwargs: object) -> ScrapeResult:
+        async def fake_scrape(url: str, *_: object) -> ScrapeResult:
             nonlocal call_count
             status: Literal["new", "same", "changed", "removed"] = "changed"
             call_count += 1

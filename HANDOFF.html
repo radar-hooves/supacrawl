@@ -167,13 +167,11 @@ No scripts, no external loads, no secret values, no names of anyone outside the 
 <details class="thread">
 <summary>
 <h3>Holistic review 30/11: packages</h3>
-<p class="state">Verdict refactor: one settings model, then one options object; the rest are single-module fixes. Master orders them.</p>
+<p class="state">Verdict refactor: the settings model (#201) and the scrape options object (#202) are in; the rest are single-module fixes. Master orders them.</p>
 </summary>
-<p class="next" data-id="review-30-11-live-faults" data-track="#200">Fix the reproduced live faults: shared-browser timeout, cache directory on scrape and crawl, engine availability checks, launch failure verdict, crawl singleton, map per-URL browser, Ollama client close, REST status and path leak, CLI stdout, the PubMed Central navigation failure.</p>
+<p class="next" data-id="review-30-11-live-faults" data-track="#200">Fix the reproduced live faults: cache directory on scrape and crawl, engine availability checks, launch failure verdict, crawl singleton, map per-URL browser, Ollama client close, REST status and path leak, CLI stdout, the PubMed Central navigation failure.</p>
 <ul class="items">
 <li data-id="review-30-11-release" data-track="#200">Release to PyPI: 2026.11.4 is 48 commits behind main.</li>
-<li data-id="review-30-11-settings-model" data-track="#200">One settings model (SupacrawlConfig), read by health, capabilities, the LLM resource and the CLI; the tool list follows the instance's LLM.</li>
-<li data-id="review-30-11-options-model" data-track="#200">One ScrapeOptions object and one pipeline in services/scrape.py, behind tests that pin today's behaviour.</li>
 <li data-id="review-30-11-docs" data-track="#200">PRD rewrite to the 22/11 rulings, the packaged skill, llms.txt, configuration.md and the MCP prompts.</li>
 <li data-id="review-30-11-probe" data-track="#200">The fleet health probe (mcp-servers): verify_search off, and the strict instance's probe name if it stays.</li>
 </ul>

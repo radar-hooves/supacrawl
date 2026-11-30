@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import BrowserManager, PageContent
 from supacrawl.services.scrape import ScrapeService
 from supacrawl.services.structured_data import extract_structured_data
@@ -121,7 +122,7 @@ class TestScrapeStructuredDataFormat:
             return HttpFetchResult(url=url, html=rich_html, status_code=200, content_type="text/html", headers={})
 
         monkeypatch.setattr("supacrawl.services.scrape.fetch_static", fake_fetch)
-        result = await ScrapeService().scrape("https://example.com", formats=["structuredData"])
+        result = await ScrapeService().scrape("https://example.com", ScrapeOptions(formats=["structuredData"]))
         assert result.success
         assert result.data is not None
         assert result.data.structured_data is not None
@@ -138,7 +139,7 @@ async def test_throttled_scrape_requires_a_priced_offer_for_the_fetched_page(mon
     monkeypatch.setattr(browser, "fetch_page", AsyncMock(return_value=PageContent(url, html, "Widget", 429)))
 
     result = await ScrapeService(browser=browser).scrape(
-        url, formats=["markdown", "structuredData"], http_first=False, escalate=False
+        url, ScrapeOptions(formats=["markdown", "structuredData"], http_first=False, escalate=False)
     )
 
     assert result.success is success

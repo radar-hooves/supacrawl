@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from supacrawl.models import QualityVerdict
+from supacrawl.models import QualityVerdict, ScrapeOptions
 from supacrawl.services.browser import PageContent, PageMetadata
 from supacrawl.services.scrape import ScrapeService
 
@@ -99,7 +99,7 @@ async def test_auto_escalation_recovers_blocked_page(monkeypatch: pytest.MonkeyP
         return _BLOCKED_HTML, 403
 
     created = _patch_ladder(monkeypatch, respond)
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is True
     assert result.data is not None and result.data.markdown and "word10" in result.data.markdown
@@ -113,7 +113,7 @@ async def test_auto_escalation_recovers_blocked_page(monkeypatch: pytest.MonkeyP
 async def test_escalation_budget_bounds_attempts(monkeypatch: pytest.MonkeyPatch) -> None:
     # Every rung stays blocked: the ladder must stop at the bounded budget.
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_BLOCKED_HTML, 403))
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is False
     assert result.quality is not None
@@ -125,7 +125,7 @@ async def test_escalation_budget_bounds_attempts(monkeypatch: pytest.MonkeyPatch
 async def test_exhausted_ladder_reports_each_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     # The caller must see which strategies ran and how each failed, in order.
     _patch_ladder(monkeypatch, lambda engine, stealth: (_BLOCKED_HTML, 403))
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.quality is not None
     tried = result.quality.tried
@@ -142,7 +142,7 @@ async def test_captcha_wall_fails_fast_after_one_attempt(monkeypatch: pytest.Mon
     # caller the CAPTCHA suggestion immediately.
     monkeypatch.delenv("SUPACRAWL_CAPTCHA_FAIL_FAST", raising=False)
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_CAPTCHA_HTML, 200))
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is False
     assert result.quality is not None
@@ -162,7 +162,7 @@ async def test_captcha_fail_fast_override_walks_the_ladder(monkeypatch: pytest.M
     # so a caller who disagrees with the short-circuit can see it run.
     monkeypatch.setenv("SUPACRAWL_CAPTCHA_FAIL_FAST", "0")
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_CAPTCHA_HTML, 200))
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.quality is not None
     assert result.quality.verdict == QualityVerdict.CAPTCHA
@@ -182,7 +182,7 @@ async def test_cloudflare_interstitial_with_captcha_still_escalates(monkeypatch:
         return _CF_INTERSTITIAL_HTML, 200
 
     created = _patch_ladder(monkeypatch, respond)
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is True
     assert result.quality is not None and result.quality.verdict == QualityVerdict.OK
@@ -192,7 +192,9 @@ async def test_cloudflare_interstitial_with_captcha_still_escalates(monkeypatch:
 
 async def test_escalate_false_takes_a_single_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_BLOCKED_HTML, 403))
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False, escalate=False)
+    result = await ScrapeService().scrape(
+        "https://x.example", ScrapeOptions(formats=["markdown"], http_first=False, escalate=False)
+    )
 
     assert result.success is False
     assert result.quality is not None and result.quality.attempts == 1
@@ -203,7 +205,7 @@ async def test_escalate_false_takes_a_single_attempt(monkeypatch: pytest.MonkeyP
 async def test_no_escalation_when_no_stealth_engine_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     # Honest dead-end: blocked, and nothing stronger is installed to escalate to.
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_BLOCKED_HTML, 403), patchright=False, camoufox=False)
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is False
     assert result.quality is not None and result.quality.verdict == QualityVerdict.BOT_CHALLENGE
@@ -216,14 +218,7 @@ async def test_thin_main_content_falls_back_to_full_page() -> None:
     service = ScrapeService()
     rich_body = " ".join(f"word{i}" for i in range(200))
     html = f"<html><body><p>{rich_body}</p></body></html>"
-    recovered = service._recover_thin_main_content(
-        html=html,
-        main_markdown="tiny bit",
-        url="https://x.example",
-        exclude_tags=None,
-        content_mode=0.5,
-        query=None,
-    )
+    recovered = service._recover_thin_main_content(html, "tiny bit", "https://x.example", ScrapeOptions())
     assert len(recovered.split()) >= 50
 
 
@@ -241,14 +236,14 @@ async def test_strategy_memory_seeds_the_ladder(monkeypatch: pytest.MonkeyPatch,
     store = StrategyStore(strategy_dir=tmp_path, explore_rate=0.0)
 
     r1 = await ScrapeService(strategy_store=store).scrape(
-        "https://qantas.example/a", formats=["markdown"], http_first=False
+        "https://qantas.example/a", ScrapeOptions(formats=["markdown"], http_first=False)
     )
     assert r1.success is True
     assert len(created) >= 2  # the first hit had to escalate to find the winner
 
     created.clear()
     r2 = await ScrapeService(strategy_store=store).scrape(
-        "https://qantas.example/b", formats=["markdown"], http_first=False
+        "https://qantas.example/b", ScrapeOptions(formats=["markdown"], http_first=False)
     )
     assert r2.success is True
     assert len(created) == 1  # seeded straight to the champion — no ladder walk
@@ -261,7 +256,7 @@ async def test_strategy_memory_disabled_is_identical(monkeypatch: pytest.MonkeyP
     # With no store, behaviour is the plain stateless ladder (no seeding/recording).
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_GOOD_HTML, 200))
     result = await ScrapeService(strategy_store=None).scrape(
-        "https://x.example", formats=["markdown"], http_first=False
+        "https://x.example", ScrapeOptions(formats=["markdown"], http_first=False)
     )
     assert result.success is True
     assert len(created) == 1
@@ -279,7 +274,7 @@ async def test_thin_result_on_known_platform_escalates(monkeypatch: pytest.Monke
         return foleon_thin, 200
 
     created = _patch_ladder(monkeypatch, respond)
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is True
     assert result.quality is not None and result.quality.verdict == QualityVerdict.OK
@@ -295,7 +290,7 @@ async def test_http_first_escalatable_verdict_falls_through_to_browser(monkeypat
 
     empty_quality = assess_quality(status_code=200, html="<html><body></body></html>", markdown="")
 
-    async def fake_http_first(self: ScrapeService, **_: object) -> ScrapeResult:
+    async def fake_http_first(self: ScrapeService, *_: object) -> ScrapeResult:
         return ScrapeResult(
             success=False,
             error="empty",
@@ -306,7 +301,7 @@ async def test_http_first_escalatable_verdict_falls_through_to_browser(monkeypat
     monkeypatch.setattr(ScrapeService, "_try_http_first", fake_http_first)
     created = _patch_ladder(monkeypatch, lambda engine, stealth: (_GOOD_HTML, 200))
 
-    result = await ScrapeService().scrape("https://x.example", formats=["markdown"], http_first=True)
+    result = await ScrapeService().scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=True))
 
     assert result.success is True
     assert result.data is not None and result.data.markdown and "word10" in result.data.markdown
@@ -367,7 +362,7 @@ async def test_shared_champion_browser_needs_no_per_page_override(monkeypatch: p
     created.clear()  # count only per-page constructions
 
     service = ScrapeService(browser=shared_browser, strategy_store=store)
-    result = await service.scrape("https://hard.example/page", formats=["markdown"], http_first=False)
+    result = await service.scrape("https://hard.example/page", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is True
     assert len(created) == 0, "a per-page temporary browser was built despite the shared browser matching the champion"
@@ -390,7 +385,7 @@ async def test_shared_weaker_browser_does_build_per_page_override(monkeypatch: p
     created.clear()
 
     service = ScrapeService(browser=shared_browser, strategy_store=store)
-    result = await service.scrape("https://hard.example/page", formats=["markdown"], http_first=False)
+    result = await service.scrape("https://hard.example/page", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is True
     assert len(created) == 1 and created[0].engine == "camoufox"
@@ -415,7 +410,7 @@ async def test_fetch_exception_yields_clean_failure_not_crash() -> None:
     browser.fetch_page = AsyncMock(side_effect=TimeoutError("Page.goto: Timeout 30000ms exceeded"))
     service = ScrapeService(browser=browser)
 
-    result = await service.scrape("https://x.example", formats=["markdown"], http_first=False)
+    result = await service.scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
     assert result.success is False
     assert result.error is not None and "timeout" in result.error.lower()

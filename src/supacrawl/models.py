@@ -4,7 +4,9 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+
+from supacrawl.config import get_settings
 
 # Device Emulation
 
@@ -132,6 +134,76 @@ class MapEvent(BaseModel):
     total: int | None = None
     message: str | None = None
     result: MapResult | None = None  # Only set for "complete" type
+
+
+type ScrapeFormat = Literal[
+    "markdown",
+    "html",
+    "rawHtml",
+    "links",
+    "linkDetails",
+    "screenshot",
+    "pdf",
+    "json",
+    "images",
+    "branding",
+    "structuredData",
+    "summary",
+    "changeTracking",
+]
+type WaitUntil = Literal["commit", "domcontentloaded", "load", "networkidle"]
+type Engine = Literal["playwright", "patchright", "camoufox"]
+
+
+def _configured() -> Any:
+    return Field(default=None, validate_default=True)
+
+
+class ScrapeOptions(BaseModel):
+    """One scrape request's options, built once and passed whole through every hop and escalation.
+
+    A field ``Settings`` also carries takes the configured value when left unset or None.
+    ``proxy`` and ``headers`` can carry a credential, so they stay out of repr, dumps and errors.
+    """
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True, hide_input_in_errors=True)
+
+    formats: list[ScrapeFormat] = ["markdown"]
+    only_main_content: bool = _configured()
+    wait_for: int = 0
+    timeout: int = _configured()
+    screenshot_full_page: bool = True
+    actions: list[Any] | None = None
+    json_schema: dict[str, Any] | None = None
+    json_prompt: str | None = None
+    include_tags: list[str] | None = None
+    exclude_tags: list[str] | None = None
+    max_age: int = 0
+    wait_until: WaitUntil | None = None
+    change_tracking_modes: list[str] | None = None
+    expand_iframes: Literal["none", "same-origin", "all"] = "same-origin"
+    expand_disclosures: bool = True
+    device: str | None = None
+    parse_pdf: Literal["fast", "auto", "ocr"] | None = "auto"
+    engine: Engine | None = _configured()
+    stealth: bool = _configured()
+    firefox_user_prefs: dict[str, Any] | None = None
+    proxy: str | None = Field(default=None, validate_default=True, repr=False, exclude=True)
+    headers: dict[str, str] | None = Field(default=None, repr=False, exclude=True)
+    content_mode: float = 0.5
+    query: str | None = None
+    http_first: bool = True
+    expect: str | None = None
+    escalate: bool = _configured()
+
+    @field_validator("only_main_content", "timeout", "engine", "stealth", "proxy", "escalate", mode="before")
+    @classmethod
+    def _from_settings(cls, value: Any, info: ValidationInfo) -> Any:
+        return getattr(get_settings(), info.field_name or "") if value is None else value
+
+
+# Each option's own default, for a surface that shows it (a CLI flag, a tool schema).
+SCRAPE_DEFAULTS: dict[str, Any] = {name: field.default for name, field in ScrapeOptions.model_fields.items()}
 
 
 class ScrapeMetadata(BaseModel):

@@ -180,11 +180,8 @@ async def create_supacrawl_services(
         browser=browser_manager,
         locale_config=locale_config,
         cache_dir=cache_dir,
-        stealth=settings.stealth,
-        proxy=settings.proxy,
         solve_captcha=settings.solve_captcha,
         headless=settings.headless,
-        engine=settings.engine,
         strategy_store=StrategyStore.default(),
         telemetry=telemetry,
     )

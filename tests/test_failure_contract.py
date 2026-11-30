@@ -25,6 +25,7 @@ from supacrawl.models import (
     HARD_FAIL_VERDICTS,
     QualityAssessment,
     QualityVerdict,
+    ScrapeOptions,
     ScrapeResult,
 )
 from supacrawl.quality import assess_quality
@@ -69,7 +70,7 @@ class _RaisingBrowser:
 async def _scrape_failure(error: BaseException) -> ScrapeResult:
     """Drive a real ScrapeService through a failing fetch, browser path only."""
     service = ScrapeService(browser=_RaisingBrowser(error))  # type: ignore[arg-type]
-    return await service.scrape("https://support.claude.com/en/", http_first=False, escalate=False)
+    return await service.scrape("https://support.claude.com/en/", ScrapeOptions(http_first=False, escalate=False))
 
 
 # The contract itself, across the whole taxonomy
@@ -162,7 +163,7 @@ class TestOtherFailurePaths:
             raise ImportError("PDF parsing requires pypdf. Install with: pip install supacrawl[pdf]")
 
         monkeypatch.setattr("supacrawl.services.pdf.parse_pdf", missing)
-        result = await ScrapeService()._scrape_pdf("https://example.com/x.pdf", "fast", ["markdown"])
+        result = await ScrapeService()._scrape_pdf("https://example.com/x.pdf", ScrapeOptions(parse_pdf="fast"), None)
 
         assert result.quality is not None
         assert result.quality.verdict is QualityVerdict.INFRASTRUCTURE
@@ -177,7 +178,7 @@ class TestOtherFailurePaths:
             raise ValueError("EOF marker not found")
 
         monkeypatch.setattr("supacrawl.services.pdf.parse_pdf", broken)
-        result = await ScrapeService()._scrape_pdf("https://example.com/x.pdf", "fast", ["markdown"])
+        result = await ScrapeService()._scrape_pdf("https://example.com/x.pdf", ScrapeOptions(parse_pdf="fast"), None)
 
         assert result.quality is not None
         assert result.quality.verdict is QualityVerdict.EMPTY

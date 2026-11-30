@@ -17,7 +17,6 @@ import time
 import warnings
 from collections import deque
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
@@ -25,7 +24,14 @@ import httpx
 
 from supacrawl.config import get_settings
 from supacrawl.exceptions import ProviderError, generate_correlation_id
-from supacrawl.models import LocaleConfig, SearchFilters, SearchResult, SearchResultItem, SearchSourceType
+from supacrawl.models import (
+    LocaleConfig,
+    ScrapeOptions,
+    SearchFilters,
+    SearchResult,
+    SearchResultItem,
+    SearchSourceType,
+)
 from supacrawl.services.search.providers import ProviderChain
 from supacrawl.services.search.registry import build_provider_chain
 from supacrawl.utils import log_with_correlation
@@ -153,14 +159,6 @@ class _RateLimiter:
     async def __aexit__(self, exc_type: type | None, exc_val: BaseException | None, exc_tb: object) -> bool:
         self.release()
         return False
-
-
-@dataclass
-class ScrapeOptions:
-    """Options for scraping search results."""
-
-    formats: list[Literal["markdown", "html"]] | None = None
-    only_main_content: bool = True
 
 
 def _domain_allowed(url: str, filters: SearchFilters) -> bool:
@@ -607,15 +605,10 @@ class SearchService:
             return results
 
         scrape_service = self._scrape_service
-        formats = options.formats or ["markdown"]
 
         async def scrape_one(item: SearchResultItem) -> SearchResultItem:
             try:
-                result = await scrape_service.scrape(
-                    url=item.url,
-                    formats=list(formats),
-                    only_main_content=options.only_main_content,
-                )
+                result = await scrape_service.scrape(item.url, options)
                 if result.success and result.data:
                     item.markdown = result.data.markdown
                     item.html = result.data.html

@@ -18,8 +18,8 @@ from supacrawl.api.models.search import (
     UnresponsiveEngineItem,
     WebResultItem,
 )
-from supacrawl.models import SearchFilters, SearchResult, SearchSourceType
-from supacrawl.services.search.service import ScrapeOptions, SearchService
+from supacrawl.models import ScrapeOptions, SearchFilters, SearchResult, SearchSourceType
+from supacrawl.services.search.service import SearchService
 
 logger = logging.getLogger(__name__)
 
@@ -104,8 +104,8 @@ async def search(
     scrape_options = None
     if req.scrape_options is not None:
         scrape_options = ScrapeOptions(
-            formats=req.scrape_options.get("formats"),
-            only_main_content=req.scrape_options.get("onlyMainContent", True),
+            formats=req.scrape_options.get("formats") or ["markdown"],
+            only_main_content=req.scrape_options.get("onlyMainContent"),
         )
     result = await service.search(
         query=req.query,

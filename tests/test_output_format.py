@@ -2,6 +2,7 @@
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import BrowserManager
 from supacrawl.services.map import MapService
 from supacrawl.services.scrape import ScrapeService
@@ -89,7 +90,7 @@ class TestOutputFormat:
         """Test HTML format output."""
         async with BrowserManager() as browser:
             service = ScrapeService(browser=browser)
-            result = await service.scrape("https://example.com", formats=["html", "markdown"])
+            result = await service.scrape("https://example.com", ScrapeOptions(formats=["html", "markdown"]))
 
         assert result.success
         assert result.data is not None
@@ -102,7 +103,7 @@ class TestOutputFormat:
         """Test rawHtml format output."""
         async with BrowserManager() as browser:
             service = ScrapeService(browser=browser)
-            result = await service.scrape("https://example.com", formats=["rawHtml"])
+            result = await service.scrape("https://example.com", ScrapeOptions(formats=["rawHtml"]))
 
         assert result.success
         assert result.data is not None
@@ -116,7 +117,7 @@ class TestOutputFormat:
         """Test links format output."""
         async with BrowserManager() as browser:
             service = ScrapeService(browser=browser)
-            result = await service.scrape("https://example.com", formats=["links"])
+            result = await service.scrape("https://example.com", ScrapeOptions(formats=["links"]))
 
         assert result.success
         assert result.data is not None

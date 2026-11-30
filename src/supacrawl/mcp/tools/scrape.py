@@ -13,6 +13,7 @@ from pydantic import Field
 from supacrawl.excerpt import bound_markdown, select_section
 from supacrawl.mcp.exceptions import SupacrawlValidationError, log_tool_exception, map_exception
 from supacrawl.mcp.validators import validate_timeout, validate_url
+from supacrawl.models import DEFAULT_MOBILE_DEVICE, SCRAPE_DEFAULTS, ScrapeOptions
 from supacrawl.services.browser import ENGINE_CHOICES
 from supacrawl.services.registry import SupacrawlServices
 
@@ -220,16 +221,23 @@ async def supacrawl_scrape(
         ),
     ] = None,
     only_main_content: Annotated[
-        bool, Field(description="Extract only main content, excluding headers/footers/sidebars")
-    ] = True,
+        bool | None,
+        Field(
+            description="Extract only main content, excluding headers/footers/sidebars (default: the configured setting, on)"
+        ),
+    ] = None,
     wait_for: Annotated[
         int,
         Field(
             description="Additional wait time in ms after page load (for dynamic content). When set to a value > 0, also enables SPA stability polling which waits for the DOM to stop changing before extracting content."
         ),
-    ] = 0,
-    timeout: Annotated[int, Field(description="Page load timeout in ms (default: 60000)")] = 60000,
-    screenshot_full_page: Annotated[bool, Field(description="Capture full scrollable page vs viewport only")] = True,
+    ] = SCRAPE_DEFAULTS["wait_for"],
+    timeout: Annotated[
+        int | None, Field(description="Page load timeout in ms (default: the configured timeout)")
+    ] = None,
+    screenshot_full_page: Annotated[
+        bool, Field(description="Capture full scrollable page vs viewport only")
+    ] = SCRAPE_DEFAULTS["screenshot_full_page"],
     actions: Annotated[
         list[dict[str, Any]] | None,
         Field(
@@ -263,7 +271,7 @@ async def supacrawl_scrape(
         Field(
             description="Cache freshness in seconds. If cached version exists and is fresher, return cached result. Set to 0 to always fetch fresh (default)."
         ),
-    ] = 0,
+    ] = SCRAPE_DEFAULTS["max_age"],
     change_tracking_modes: Annotated[
         list[str] | None,
         Field(
@@ -278,7 +286,7 @@ async def supacrawl_scrape(
         Field(
             description='Iframe expansion mode (default: "same-origin"). "none" strips all iframes (legacy), "same-origin" expands same-origin iframes inline, "all" expands all non-blocked iframes.'
         ),
-    ] = "same-origin",
+    ] = SCRAPE_DEFAULTS["expand_iframes"],
     mobile: Annotated[
         bool,
         Field(
@@ -296,7 +304,7 @@ async def supacrawl_scrape(
         Field(
             description='PDF parsing mode (default: "auto"). Options: - "auto": Auto-detect PDF URLs by .pdf extension, extract text with OCR fallback - "fast": Text extraction only (no OCR) - "ocr": Always run OCR (requires supacrawl[pdf-ocr]) - "off": Disable PDF parsing (render PDF in browser as before)'
         ),
-    ] = "auto",
+    ] = SCRAPE_DEFAULTS["parse_pdf"],
     engine: Annotated[
         Literal["playwright", "patchright", "camoufox"] | None,
         Field(
@@ -314,7 +322,7 @@ async def supacrawl_scrape(
         Field(
             description="Precision/recall dial for content extraction in [0.0, 1.0]. Low values favour recall (include more content, prune less); high values favour precision (demand denser output, prune more aggressively). Default 0.5 preserves current behaviour. Without supacrawl[readability] only the CSS-selector heuristic is active; readability and BM25 strategies are silently skipped."
         ),
-    ] = 0.5,
+    ] = SCRAPE_DEFAULTS["content_mode"],
     query: Annotated[
         str | None,
         Field(
@@ -338,7 +346,7 @@ async def supacrawl_scrape(
         Field(
             description="Try a cheap HTTP GET before launching a browser (default True). Static pages return faster; pages needing JavaScript or showing a bot challenge transparently escalate to the full browser render. Set False to always render in the browser."
         ),
-    ] = True,
+    ] = SCRAPE_DEFAULTS["http_first"],
     expect: Annotated[
         str | None,
         Field(
@@ -436,7 +444,7 @@ async def supacrawl_scrape(
         wait_for: Additional wait time in ms after page load (for dynamic content).
             When set to a value > 0, also enables SPA stability polling which
             waits for the DOM to stop changing before extracting content.
-        timeout: Page load timeout in ms (default: 60000)
+        timeout: Page load timeout in ms (default: the configured timeout)
         screenshot_full_page: Capture full scrollable page vs viewport only
         actions: Page actions to execute before capturing content. Each action is a dict:
             - {"type": "wait", "milliseconds": 1000} - Wait for time
@@ -564,7 +572,6 @@ async def supacrawl_scrape(
         # Validate inputs
         validated_url = validate_url(url)
         assert validated_url is not None  # validate_url raises on None
-        validated_timeout = validate_timeout(timeout, "timeout") or 60000
         # Some clients send integers as strings, and a schema `ge` bound fails on those before this runs.
         try:
             limit = int(max_chars) if max_chars is not None else None
@@ -575,9 +582,6 @@ async def supacrawl_scrape(
 
         if engine is not None and engine not in ENGINE_CHOICES:
             raise SupacrawlValidationError(f"Invalid engine '{engine}'. Choose from: {', '.join(ENGINE_CHOICES)}")
-
-        if formats is None:
-            formats = ["markdown"]
 
         # Convert action dicts to Action objects if provided
         action_objects = None
@@ -598,22 +602,11 @@ async def supacrawl_scrape(
                 for a in actions
             ]
 
-        # Resolve mobile/device to a device name
-        from supacrawl.models import DEFAULT_MOBILE_DEVICE
-
-        resolved_device: str | None = device
-        if mobile and not device:
-            resolved_device = DEFAULT_MOBILE_DEVICE
-
-        # Resolve parse_pdf mode
-        resolved_parse_pdf = parse_pdf if parse_pdf != "off" else None
-
-        result = await api_client.scrape_service.scrape(
-            url=validated_url,
-            formats=formats,
+        options = ScrapeOptions(
+            formats=formats or ["markdown"],
             only_main_content=only_main_content,
             wait_for=wait_for,
-            timeout=validated_timeout,
+            timeout=validate_timeout(timeout, "timeout"),
             screenshot_full_page=screenshot_full_page,
             actions=action_objects,
             json_schema=json_schema,
@@ -622,9 +615,9 @@ async def supacrawl_scrape(
             exclude_tags=exclude_tags,
             max_age=max_age,
             change_tracking_modes=change_tracking_modes,
-            expand_iframes=expand_iframes,  # type: ignore[arg-type]
-            device=resolved_device,
-            parse_pdf=resolved_parse_pdf,  # type: ignore[arg-type]
+            expand_iframes=expand_iframes,
+            device=device or (DEFAULT_MOBILE_DEVICE if mobile else None),
+            parse_pdf=None if parse_pdf == "off" else parse_pdf,
             engine=engine,
             headers=headers,
             content_mode=content_mode,
@@ -632,6 +625,7 @@ async def supacrawl_scrape(
             http_first=http_first,
             expect=expect,
         )
+        result = await api_client.scrape_service.scrape(validated_url, options)
 
         response = result.model_dump()
         response["correlation_id"] = correlation_id

@@ -25,9 +25,8 @@ import hashlib
 import logging
 import re
 import time
-from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import urlparse
 
 from supacrawl.config import get_settings
@@ -51,6 +50,7 @@ from supacrawl.models import (
     ScrapeActionResult,
     ScrapeData,
     ScrapeMetadata,
+    ScrapeOptions,
     ScrapeResult,
 )
 from supacrawl.quality import assess_quality
@@ -76,9 +76,6 @@ from supacrawl.services.remediation import remediation_hint, thin_content_hint
 from supacrawl.services.structured_data import extract_structured_data, has_product_offer
 
 LOGGER = logging.getLogger(__name__)
-
-# Type alias for wait_until options
-type WaitUntilType = Literal["commit", "domcontentloaded", "load", "networkidle"]
 
 # Patterns that indicate bot detection or blocking
 BOT_DETECTION_PATTERNS = [
@@ -450,6 +447,25 @@ def _compute_headers_hash(headers: dict[str, str]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
+def _cache_variant(options: ScrapeOptions) -> str | None:
+    """The cache key suffix for the options that change a URL's output.
+
+    Only a hash of custom headers is kept, so authenticated and anonymous
+    fetches of the same URL are stored apart without persisting header values;
+    a query-filtered page is never served to an unfiltered request, or the reverse.
+    """
+    parts: list[str] = []
+    if options.device:
+        parts.append(f"device={options.device}")
+    if "screenshot" in options.formats and not options.screenshot_full_page:
+        parts.append("screenshot_full_page=False")
+    if options.headers:
+        parts.append(f"headers={_compute_headers_hash(options.headers)}")
+    if options.query:
+        parts.append(f"query={hashlib.sha256(options.query.encode()).hexdigest()[:12]}")
+    return "|".join(parts) if parts else None
+
+
 def _compute_content_hash(markdown: str | None) -> str:
     """Compute SHA256 hash of markdown content for change tracking.
 
@@ -732,17 +748,16 @@ class ScrapeService:
 
         # With caching (recommended for repeated requests)
         service = ScrapeService(cache_dir=Path("~/.supacrawl/cache"))
-        result = await service.scrape("https://example.com", max_age=3600)
+        result = await service.scrape("https://example.com", ScrapeOptions(max_age=3600))
 
         # Force enhanced stealth (for heavily protected sites)
         # Requires: pip install supacrawl[stealth]
-        service = ScrapeService(stealth=True)
-        result = await service.scrape("https://protected-site.com")
+        result = await service.scrape("https://protected-site.com", ScrapeOptions(stealth=True))
 
         # With CAPTCHA solving (for sites with mandatory verification)
         # Requires: pip install supacrawl[captcha] and CAPTCHA_API_KEY env var
-        service = ScrapeService(stealth=True, solve_captcha=True)
-        result = await service.scrape("https://captcha-protected-site.com")
+        service = ScrapeService(solve_captcha=True)
+        result = await service.scrape("https://captcha-protected-site.com", ScrapeOptions(stealth=True))
 
     Returns:
         ScrapeResult with success=True/False, data (ScrapeData), and error message.
@@ -755,34 +770,23 @@ class ScrapeService:
         converter: MarkdownConverter | None = None,
         locale_config: Any | None = None,  # LocaleConfig, avoid circular import
         cache_dir: Path | None = None,
-        stealth: bool = False,
-        proxy: str | None = None,
         solve_captcha: bool = False,
         headless: bool | None = None,
-        engine: str | None = None,
-        firefox_user_prefs: dict[str, Any] | None = None,
         strategy_store: "StrategyStore | None" = None,
         telemetry: "MetricsSink | None" = None,
     ):
         """Initialize scrape service.
 
         Args:
-            browser: Optional BrowserManager (created if not provided)
+            browser: Optional shared BrowserManager. A request whose engine or proxy
+                differs from it runs on a temporary browser instead.
             converter: Optional MarkdownConverter (created if not provided)
             locale_config: Optional LocaleConfig for browser locale/timezone settings
             cache_dir: Optional cache directory (enables caching if provided)
-            stealth: Enable stealth mode via Patchright for anti-bot evasion.
-                Ignored when engine is explicitly set.
-            proxy: Proxy URL (e.g., http://user:pass@host:port, socks5://host:port)
             solve_captcha: Enable CAPTCHA solving via 2Captcha (requires pip install supacrawl[captcha]
                           and CAPTCHA_API_KEY environment variable). WARNING: Each solve costs ~$0.002-0.003.
             headless: Run browser in headless mode. Passed through to any BrowserManager
                 instances created internally (e.g. for CAPTCHA solving or standalone usage).
-            engine: Browser engine to use ("playwright", "patchright", "camoufox").
-                Overrides the stealth flag when set.
-            firefox_user_prefs: Firefox about:config preferences for Camoufox.
-                Only used when engine="camoufox" and browser is created internally.
-                Example: {"network.http.http2.enabled": False} to force HTTP/1.1.
             strategy_store: Optional per-domain strategy memory (#130). When
                 provided, a successful strategy for a domain seeds the next hit to
                 that domain (short-circuiting the escalation ladder) and the
@@ -796,14 +800,9 @@ class ScrapeService:
         """
         self._browser = browser
         self._converter = converter or MarkdownConverter()
-        self._owns_browser = browser is None
         self._locale_config = locale_config
-        self._stealth = stealth
-        self._proxy = proxy
         self._solve_captcha = solve_captcha
         self._headless = headless
-        self._engine = engine
-        self._firefox_user_prefs = firefox_user_prefs
         self._cache = CacheManager(cache_dir) if cache_dir else None
         self._strategy_store = strategy_store
         self._telemetry = telemetry
@@ -817,202 +816,55 @@ class ScrapeService:
         exists to satisfy the uniform service lifecycle expected by callers.
         """
 
-    async def scrape(
-        self,
-        url: str,
-        formats: list[
-            Literal[
-                "markdown",
-                "html",
-                "rawHtml",
-                "links",
-                "linkDetails",
-                "screenshot",
-                "pdf",
-                "json",
-                "images",
-                "branding",
-                "structuredData",
-                "summary",
-                "changeTracking",
-            ]
-        ]
-        | None = None,
-        only_main_content: bool = True,
-        wait_for: int = 0,
-        timeout: int = 60000,
-        screenshot_full_page: bool = True,
-        actions: list[Any] | None = None,
-        json_schema: dict[str, Any] | None = None,
-        json_prompt: str | None = None,
-        include_tags: list[str] | None = None,
-        exclude_tags: list[str] | None = None,
-        max_age: int = 0,
-        wait_until: WaitUntilType | None = None,
-        change_tracking_modes: list[str] | None = None,
-        expand_iframes: Literal["none", "same-origin", "all"] = "same-origin",
-        expand_disclosures: bool = True,
-        device: str | None = None,
-        parse_pdf: Literal["fast", "auto", "ocr"] | None = "auto",
-        engine: str | None = None,
-        proxy: str | None = None,
-        headers: dict[str, str] | None = None,
-        content_mode: float = 0.5,
-        query: str | None = None,
-        http_first: bool = True,
-        expect: str | None = None,
-        escalate: bool = True,
-        _escalation_level: int = 0,
-    ) -> ScrapeResult:
+    async def scrape(self, url: str, options: ScrapeOptions | None = None) -> ScrapeResult:
         """Scrape a URL and return content.
 
         Args:
             url: URL to scrape
-            formats: Content formats to return (default: ["markdown"])
-                     Supports: markdown, html, rawHtml, links, screenshot, pdf,
-                     json, images, branding, summary, changeTracking
-            only_main_content: Extract main content area only
-            wait_for: Additional wait time in ms after page load. When > 0,
-                     also enables SPA stability polling (DOM hash checking).
-            timeout: Page load timeout in ms
-            screenshot_full_page: Capture full scrollable page for screenshots
-            actions: List of Action objects to execute before capturing content
-                     Supports: wait, click, type, scroll, screenshot, press, executeJavascript
-            json_schema: JSON schema for structured extraction (for json format)
-            json_prompt: Custom prompt for extraction (for json format)
-            include_tags: CSS selectors for elements to include.
-                         When specified, takes precedence over only_main_content.
-            exclude_tags: CSS selectors for elements to exclude.
-                         Applied before include_tags filtering.
-            max_age: Cache freshness in seconds. 0 = no cache.
-                    Returns cached content if available and fresh.
-            wait_until: Page load strategy. Options: commit, domcontentloaded (default),
-                       load, networkidle. Falls back to SUPACRAWL_WAIT_UNTIL env var if None.
-            change_tracking_modes: Optional diff modes for change tracking.
-                    Supports: ["git-diff"]. Only used when "changeTracking" is in formats.
-            expand_iframes: Iframe expansion mode. "none" strips all (legacy),
-                    "same-origin" expands same-origin iframes inline (default),
-                    "all" expands all non-blocked iframes including cross-origin.
-            expand_disclosures: When True (default), expand collapsed disclosure
-                    regions (aria-expanded="false" content controls, closed <details>)
-                    in the browser before capturing HTML. Navigation chrome is excluded.
-                    Set False to opt out.
-            device: Playwright device name for mobile emulation (e.g. "iPhone 14",
-                    "Pixel 7"). Sets viewport, user agent, device scale factor, and
-                    touch support. Use ``--mobile`` as a shortcut for a default device.
-            parse_pdf: PDF parsing mode. "auto" (default) detects PDF URLs by
-                    file extension (.pdf) and extracts text, falling back to OCR
-                    if available. "fast" uses text extraction only. "ocr" forces
-                    OCR. None disables PDF parsing entirely.
-            engine: Browser engine override for this request. When set and different
-                    from the service's default engine, a temporary browser is created.
-                    Options: "playwright", "patchright", "camoufox".
-            proxy: Proxy URL override for this request (e.g.
-                    "http://user:pass@host:port", "socks5://host:port"). When set and
-                    different from the shared browser's proxy, a temporary browser is
-                    created so the override is honoured without mutating the shared
-                    browser. Overrides the service-level proxy for this request only.
-            headers: Custom HTTP headers to send with every request (e.g.
-                    Authorization, Cookie, X-Api-Key). These are sent by the browser
-                    context for all requests on the page including sub-resources.
-                    Only header KEYS are logged; values are never written to logs or
-                    persisted in cache entries. A hash of the headers is included in
-                    the cache variant so auth'd and anonymous fetches of the same URL
-                    are stored separately.
-            content_mode: Precision/recall dial in [0.0, 1.0] for the content
-                    extraction cascade. Low values favour recall (accept more, prune
-                    less); high values favour precision (demand denser output, prune
-                    more aggressively). Default 0.5.
-            query: Optional free-text query. When set, the extraction cascade filters
-                    sections by relevance to the query using BM25. Flat pages (single
-                    section, no headings) are not filtered so no content is lost.
-            http_first: Try a cheap httpx GET before launching a browser (default
-                    True). When the fetched HTML needs no JavaScript and shows no
-                    bot-challenge signal, the result is built from it directly,
-                    skipping Playwright entirely. Any render-needed or bot signal —
-                    or a browser-only request (screenshot/pdf/actions/device/stealth/
-                    non-default engine) — falls through to the full browser path.
-            expect: Optional content assertion that makes hydration a retryable
-                    condition. A bare integer is a minimum word count; any other
-                    string is matched first as a CSS selector and then as a
-                    visible-text substring. When the assertion is unmet the HTTP-first
-                    path escalates to the browser, the browser waits for a
-                    selector-shaped expectation, and an unmet assertion after a
-                    stealth + longer-wait retry returns success=False rather than a
-                    pre-hydration skeleton.
-            escalate: Adaptive auto-escalation (default True). On a poor quality
-                    verdict (block/CAPTCHA/JS-shell/empty) or an HTTP/2 TLS
-                    rejection, supacrawl automatically walks the stealth/engine
-                    ladder (Patchright → Camoufox → Camoufox+HTTP/1.1) with a
-                    longer hydration wait, within a bounded budget, and keeps the
-                    best-scoring attempt — no per-site options required. Set False
-                    to take a single cheap attempt (cost/latency control).
-            _escalation_level: Internal recursion depth for the escalation ladder;
-                    callers leave this at 0.
+            options: The request's options (see :class:`ScrapeOptions`); unset
+                fields take their defaults and the configured ``Settings``.
 
         Returns:
             ScrapeResult with scraped content
         """
-        formats = formats or ["markdown"]
+        options = options or ScrapeOptions()
+        formats = options.formats
 
         # A "json" request with neither schema nor prompt has nothing to tell the
         # LLM to pull out, so it is refused here, before any fetch, rather than
         # left to fail quietly inside _extract_json after a full page scrape.
-        if "json" in formats and not json_schema and not json_prompt:
+        if "json" in formats and not options.json_schema and not options.json_prompt:
             raise ValidationError(
                 "formats=['json'] requires json_schema or json_prompt so the extractor "
                 "knows what to pull from the page",
                 field="json_schema",
             )
-        if "json" in formats and json_schema is not None:
-            schema_validator(json_schema)
+        if "json" in formats and options.json_schema is not None:
+            schema_validator(options.json_schema)
 
-        wants_change_tracking = "changeTracking" in formats
         QUERY_OUTCOME.set(None)
-
-        # Field telemetry (#137): time the whole top-level scrape. None on escalated
-        # sub-calls (level > 0) and when no sink is configured, so a single event is
-        # emitted per user-facing scrape with end-to-end latency.
-        telemetry_started = time.monotonic() if (_escalation_level == 0 and self._telemetry is not None) else None
+        # Field telemetry (#137): time the whole scrape, one event per call.
+        started = time.monotonic() if self._telemetry is not None else None
 
         # Change tracking requires markdown to compute content hash
-        if wants_change_tracking and "markdown" not in formats:
-            formats = [*formats, "markdown"]
-
-        # Build cache variant for settings that affect output.
-        # Different settings produce different content, so they must map to
-        # separate cache entries.
-        variant_parts: list[str] = []
-        if device:
-            variant_parts.append(f"device={device}")
-        if "screenshot" in formats and not screenshot_full_page:
-            variant_parts.append("screenshot_full_page=False")
-        # Include a hash of custom headers so authenticated and anonymous fetches
-        # of the same URL are stored in separate cache entries.  Only the hash is
-        # stored — raw header values are never persisted.
-        if headers:
-            variant_parts.append(f"headers={_compute_headers_hash(headers)}")
-        # A filtered page must not be served to an unfiltered request, or the reverse.
-        if query:
-            variant_parts.append(f"query={hashlib.sha256(query.encode()).hexdigest()[:12]}")
-        cache_variant: str | None = "|".join(variant_parts) if variant_parts else None
+        if "changeTracking" in formats and "markdown" not in formats:
+            options = options.model_copy(update={"formats": [*formats, "markdown"]})
+        wants_change_tracking = "changeTracking" in options.formats
 
         # Get previous cached entry for change tracking comparison (ignores expiry)
         previous_entry = None
         if wants_change_tracking and self._cache:
-            previous_entry = self._cache.get_previous(url, variant=cache_variant)
+            previous_entry = self._cache.get_previous(url, variant=_cache_variant(options))
 
-        # Check cache if max_age > 0 and cache is configured
         # When change tracking is requested, skip the cache shortcut — always do a fresh scrape
-        if max_age > 0 and self._cache and not wants_change_tracking:
-            cached = self._cache.get(url, max_age, variant=cache_variant)
+        if options.max_age > 0 and self._cache and not wants_change_tracking:
+            cached = self._cache.get(url, options.max_age, variant=_cache_variant(options))
             if cached:
                 LOGGER.debug(f"Cache hit for {url}")
                 result = ScrapeResult.model_validate(cached)
-                # Mark as cache hit
                 if result.data and result.data.metadata:
                     result.data.metadata.cache_hit = True
-                return self._finish(result, url, telemetry_started, query)
+                return self._finish(result, url, started, options.query)
 
         # PDF detection: if parse_pdf is enabled, check if URL points to a PDF
         # and route to the PDF extraction pipeline instead of the browser.
@@ -1021,7 +873,7 @@ class ScrapeService:
         # yet) for ambiguous extensionless URLs.  On the http-first path the
         # content-type is already visible from the GET response in _try_http_first,
         # so no HEAD is needed there.
-        if parse_pdf is not None:
+        if options.parse_pdf is not None:
             from supacrawl.services.pdf import (
                 detect_pdf_content_type,
                 is_pdf_url,
@@ -1029,53 +881,26 @@ class ScrapeService:
             )
 
             is_pdf = is_pdf_url(url)
-
-            # HEAD gate: fires only when the http-first GET will NOT be made
-            # (screenshots, actions, stealth, device emulation, --no-http-first).
-            # On the http-first path the content-type is already visible from
-            # fetch_static's GET response, so no extra round-trip is needed.
-            # needs_content_type_check() limits this to ambiguous/extensionless
-            # URLs, so obvious non-PDF URLs (e.g. .html, .js) never trigger a
-            # HEAD request.
             if (
                 not is_pdf
-                and not (http_first and self._http_first_eligible(formats, actions, engine, device))
+                and not (options.http_first and self._http_first_eligible(options))
                 and needs_content_type_check(url)
             ):
                 is_pdf = await detect_pdf_content_type(url)
 
             if is_pdf:
-                pdf_result = await self._scrape_pdf(
-                    url=url,
-                    mode=parse_pdf,
-                    formats=formats,
-                    json_schema=json_schema,
-                    json_prompt=json_prompt,
-                    max_age=max_age,
-                    cache_variant=cache_variant,
-                    wants_change_tracking=wants_change_tracking,
-                    previous_entry=previous_entry,
-                    change_tracking_modes=change_tracking_modes,
-                )
-                return self._finish(pdf_result, url, telemetry_started, query)
+                pdf_result = await self._scrape_pdf(url, options, previous_entry)
+                return self._finish(pdf_result, url, started, options.query)
 
-        # Determine effective engine and proxy for this request
-        effective_engine = engine or self._engine
-        effective_proxy = proxy or self._proxy
-
-        # Per-domain strategy memory (#130): on a fresh top-level hit to a domain
-        # we already learned, seed the attempt with the champion strategy so the
-        # escalation ladder starts where it last succeeded — zero configuration.
-        # Seeding applies only when this service owns its browser (the CLI/MCP
-        # path) and the caller has not pinned an engine; the result is still
-        # re-validated and re-recorded, so a stale champion self-corrects.
-        from supacrawl.services.strategy_memory import registrable_domain
-
-        memory_eligible = self._strategy_store is not None and self._memory_eligible(formats, actions, device)
-        memory_domain = registrable_domain(url) if memory_eligible else None
-        user_pinned = engine is not None or self._engine is not None
+        # Per-domain strategy memory (#130): on a hit to a domain we already
+        # learned, seed the attempt with the champion strategy so the escalation
+        # ladder starts where it last succeeded — zero configuration. Seeding
+        # applies only when the caller has not pinned an engine; the result is
+        # still re-validated and re-recorded, so a stale champion self-corrects.
+        memory_domain = self._memory_domain(url, options)
+        pinned = options.engine is not None
         seed: StrategyChoice | None = None
-        if memory_domain and self._strategy_store is not None and not user_pinned and _escalation_level == 0:
+        if memory_domain and self._strategy_store is not None and not pinned:
             seed = self._strategy_store.seed(memory_domain)
             # A champion learned on a machine that had the engine, replayed where
             # that engine is no longer installed, would hard-fail every hit to the
@@ -1092,49 +917,28 @@ class ScrapeService:
                 )
                 seed = None
 
-        attempt_engine = effective_engine
-        attempt_stealth = self._stealth
+        # The seed drives the anti-bot strategy (engine / stealth / wait) only.
+        # only_main_content is the caller's content preference, never overridden
+        # by memory; the thin-content fallback already recovers over-pruning.
+        attempt = options
         if seed is not None:
-            attempt_engine = seed.engine
-            attempt_stealth = seed.stealth
-            wait_for = max(wait_for, seed.wait_for)
-            # The seed drives the anti-bot strategy (engine / stealth / wait) only.
-            # only_main_content is the caller's content preference, never overridden
-            # by memory; the thin-content fallback already recovers over-pruning.
-        # A seed that needs a real browser (stealth or a non-default engine) skips
-        # the HTTP-first probe — the champion is browser-based for a reason.
-        seed_requires_browser = bool(attempt_stealth or attempt_engine not in (None, "playwright"))
+            attempt = options.model_copy(
+                update={
+                    "engine": seed.engine,
+                    "stealth": seed.stealth,
+                    "wait_for": max(options.wait_for, seed.wait_for),
+                }
+            )
 
         http_attempt: AttemptRecord | None = None
         wrong_static_page: ScrapeResult | None = None
 
         # HTTP-first fast path: try a cheap httpx GET and skip the browser
         # entirely when the page needs no JavaScript and shows no bot challenge.
-        # Any render-needed/bot signal returns None here and falls through to
-        # the full browser path below.
-        if http_first and not seed_requires_browser and self._http_first_eligible(formats, actions, engine, device):
-            fast_result = await self._try_http_first(
-                url=url,
-                formats=formats,
-                timeout=timeout,
-                only_main_content=only_main_content,
-                include_tags=include_tags,
-                exclude_tags=exclude_tags,
-                content_mode=content_mode,
-                query=query,
-                expand_iframes=expand_iframes,
-                headers=headers,
-                proxy=proxy,
-                json_schema=json_schema,
-                json_prompt=json_prompt,
-                wants_change_tracking=wants_change_tracking,
-                previous_entry=previous_entry,
-                change_tracking_modes=change_tracking_modes,
-                max_age=max_age,
-                cache_variant=cache_variant,
-                expect=expect,
-                parse_pdf=parse_pdf,
-            )
+        # A seed that needs a real browser (stealth or a non-default engine)
+        # skips it — the champion is browser-based for a reason.
+        if options.http_first and self._http_first_eligible(options) and self._http_first_eligible(attempt):
+            fast_result = await self._try_http_first(url, options, previous_entry)
             if fast_result is not None:
                 # A recoverable poor verdict (bot / CAPTCHA / JS-shell / empty) on
                 # the cheap static path means a real browser may still recover the
@@ -1145,200 +949,103 @@ class ScrapeService:
                 if fast_verdict is QualityVerdict.WRONG_PAGE:
                     wrong_static_page = fast_result
                 if fast_verdict not in _ESCALATABLE_VERDICTS or (
-                    fast_verdict is QualityVerdict.WRONG_PAGE and not escalate
+                    fast_verdict is QualityVerdict.WRONG_PAGE and not options.escalate
                 ):
                     if memory_domain and self._strategy_store is not None:
                         self._strategy_store.record(
                             memory_domain,
-                            engine=attempt_engine,
-                            stealth=attempt_stealth,
-                            wait_for=wait_for,
-                            only_main_content=only_main_content,
+                            engine=attempt.engine,
+                            stealth=attempt.stealth,
+                            wait_for=attempt.wait_for,
+                            only_main_content=attempt.only_main_content,
                             result=fast_result,
                         )
-                    return self._finish(fast_result, url, telemetry_started, query)
+                    return self._finish(fast_result, url, started, options.query)
 
-        # Closure that re-runs this scrape one rung deeper in the escalation
-        # ladder with a stronger strategy (engine / stealth / longer wait),
-        # capturing the caller's other options so only the deltas change.
-        async def _retry(
-            *,
-            engine: str | None,
-            stealth: bool,
-            firefox_user_prefs: dict[str, Any] | None,
-            retry_wait_for: int,
-            retry_only_main_content: bool | None = None,
-            retry_expand_iframes: str | None = None,
-            retry_actions: list[Any] | None = None,
-        ) -> ScrapeResult:
-            next_service = ScrapeService(
-                converter=self._converter,
-                locale_config=self._locale_config,
-                cache_dir=self._cache.cache_dir if self._cache else None,
-                stealth=stealth,
-                proxy=self._proxy,
-                solve_captcha=self._solve_captcha,
-                headless=self._headless,
-                engine=engine,
-                firefox_user_prefs=firefox_user_prefs,
-                strategy_store=self._strategy_store,
-            )
-            return await next_service.scrape(
-                url=url,
-                formats=formats,
-                only_main_content=(only_main_content if retry_only_main_content is None else retry_only_main_content),
-                wait_for=max(wait_for, retry_wait_for),
-                timeout=timeout,
-                screenshot_full_page=screenshot_full_page,
-                actions=(actions if retry_actions is None else retry_actions),
-                json_schema=json_schema,
-                json_prompt=json_prompt,
-                include_tags=include_tags,
-                exclude_tags=exclude_tags,
-                max_age=max_age,
-                wait_until=wait_until,
-                change_tracking_modes=change_tracking_modes,
-                expand_iframes=(expand_iframes if retry_expand_iframes is None else retry_expand_iframes),  # type: ignore[arg-type]
-                expand_disclosures=expand_disclosures,
-                # Camoufox generates its own fingerprint and refuses device emulation.
-                device=None if engine == "camoufox" else device,
-                parse_pdf=parse_pdf,
-                engine=engine,
-                headers=headers,
-                content_mode=content_mode,
-                query=query,
-                http_first=False,
-                expect=expect,
-                escalate=escalate,
-                _escalation_level=_escalation_level + 1,
-            )
+        final_result = await self._browse(url, attempt, previous_entry, level=0, pinned=pinned, seeded=seed is not None)
+        if wrong_static_page is not None and final_result.data is None:
+            if final_result.quality and wrong_static_page.quality:
+                wrong_static_page.quality.attempts = final_result.quality.attempts
+                wrong_static_page.quality.tried = final_result.quality.tried
+            final_result = wrong_static_page
+        if http_attempt is not None and final_result.quality is not None:
+            final_result.quality.tried.insert(0, http_attempt)
+            final_result.quality.attempts += 1
+            final_result.quality.escalated = True
+        return self._finish(final_result, url, started, options.query)
 
+    def _needs_own_browser(self, options: ScrapeOptions, *, level: int, seeded: bool) -> bool:
+        """Whether this attempt needs a temporary browser rather than the shared one.
+
+        An escalated attempt, a request engine or proxy the shared browser does not
+        run, or a learned seed (#130) it does not match each get their own, so the
+        shared browser is never mutated. The seed is compared in RESOLVED space:
+        browser.engine/stealth are post-resolution, so a camoufox/patchright
+        champion the shared browser already IS must not rebuild every page (#139).
+        """
+        shared = self._browser
+        return (
+            shared is None
+            or level > 0
+            or (options.engine is not None and shared.engine != options.engine)
+            or (options.proxy is not None and shared.proxy != options.proxy)
+            or (seeded and _resolve_engine_stealth(options.engine, options.stealth) != (shared.engine, shared.stealth))
+        )
+
+    async def _browse(
+        self, url: str, options: ScrapeOptions, previous_entry: Any | None, *, level: int, pinned: bool, seeded: bool
+    ) -> ScrapeResult:
+        """Run one browser attempt, then escalate from its verdict."""
+        formats = options.formats
         try:
-            # Create browser if needed, or use a temporary one for an engine/proxy override
             browser = self._browser
-            owns_browser = self._owns_browser
-
-            # Per-request engine or proxy override: if the caller requested a different
-            # engine or proxy than the shared browser, create a temporary browser for
-            # this request so the override is honoured without mutating the shared one.
-            needs_engine_override = (
-                engine is not None and not owns_browser and browser is not None and browser.engine != engine
-            )
-            needs_proxy_override = (
-                proxy is not None and not owns_browser and browser is not None and browser.proxy != proxy
-            )
-            # A learned seed (#130) may want a different engine/stealth than a
-            # shared browser; build a temporary one so the champion strategy is
-            # honoured without mutating the shared browser. Compare in RESOLVED
-            # space: browser.engine/stealth are post-resolution, so the raw seed
-            # must be resolved too, else a camoufox/patchright champion that the
-            # shared browser already IS would spuriously rebuild every page (#139).
-            seed_resolved_engine, seed_resolved_stealth = _resolve_engine_stealth(attempt_engine, attempt_stealth)
-            needs_seed_override = (
-                seed is not None
-                and not owns_browser
-                and browser is not None
-                and (seed_resolved_engine != browser.engine or seed_resolved_stealth != browser.stealth)
-            )
-
-            if owns_browser or needs_engine_override or needs_proxy_override or needs_seed_override:
-                # When this service owns its browser, the attempt strategy may be a
-                # learned seed (#130); attempt_engine/attempt_stealth fold that in
-                # (they equal the service defaults when there is no seed).
+            owns_browser = self._needs_own_browser(options, level=level, seeded=seeded)
+            if owns_browser:
                 browser = BrowserManager(
                     headless=self._headless,
-                    timeout_ms=timeout,
+                    timeout_ms=options.timeout,
                     locale_config=self._locale_config,
-                    stealth=attempt_stealth,
-                    proxy=effective_proxy,
-                    engine=attempt_engine,
-                    firefox_user_prefs=self._firefox_user_prefs,
+                    stealth=options.stealth,
+                    proxy=options.proxy,
+                    engine=options.engine,
+                    firefox_user_prefs=options.firefox_user_prefs,
                 )
                 await browser.__aenter__()
-                owns_browser = True
-
-            # At this point browser is guaranteed to be set
             if browser is None:
                 raise RuntimeError("Browser not initialized")
 
             try:
-                # Determine if we need screenshot or PDF capture
-                capture_screenshot = "screenshot" in formats
-                capture_pdf = "pdf" in formats
-
-                # Fetch page with actions. A selector-shaped expectation is passed
-                # as a wait target so the browser holds for that content to hydrate.
+                # A selector-shaped expectation is passed as a wait target so the
+                # browser holds for that content to hydrate.
                 page_content = await browser.fetch_page(
                     url,
-                    wait_for_spa=wait_for > 0,
-                    spa_timeout_ms=wait_for,
-                    capture_screenshot=capture_screenshot,
-                    capture_pdf=capture_pdf,
-                    screenshot_full_page=screenshot_full_page,
-                    actions=actions,
-                    wait_until=wait_until,
-                    expand_iframes=expand_iframes,
-                    expand_disclosures=expand_disclosures,
-                    device=device,
-                    extra_headers=headers,
-                    wait_for_selector=self._expect_selector(expect),
+                    wait_for_spa=options.wait_for > 0,
+                    spa_timeout_ms=options.wait_for,
+                    capture_screenshot="screenshot" in formats,
+                    capture_pdf="pdf" in formats,
+                    screenshot_full_page=options.screenshot_full_page,
+                    actions=options.actions,
+                    wait_until=options.wait_until,
+                    expand_iframes=options.expand_iframes,
+                    expand_disclosures=options.expand_disclosures,
+                    device=options.device,
+                    extra_headers=options.headers,
+                    wait_for_selector=self._expect_selector(options.expect),
+                    timeout_ms=options.timeout,
                 )
 
-                # Extract metadata
                 metadata = await browser.extract_metadata(page_content.html)
 
                 # Markdown underpins the bot/quality checks below and the JSON
                 # and summary extraction, so compute it whenever it is needed.
-                markdown = None
-                if "markdown" in formats or "json" in formats or "summary" in formats:
-                    # Always need markdown for JSON extraction and summary generation
-                    markdown = self._converter.convert(
-                        page_content.html,
-                        base_url=url,
-                        only_main_content=only_main_content,
-                        include_tags=include_tags,
-                        exclude_tags=exclude_tags,
-                        content_mode=content_mode,
-                        query=query,
-                    )
-
-                # only_main_content recovery: when main-content extraction is
-                # anomalously sparse relative to the full page, the selector likely
-                # matched a tiny wrapper and dropped the real content — re-extract
-                # the fuller page so content is not silently lost.
-                if markdown is not None and only_main_content and not include_tags:
-                    markdown = self._recover_thin_main_content(
-                        html=page_content.html,
-                        main_markdown=markdown,
-                        url=url,
-                        exclude_tags=exclude_tags,
-                        content_mode=content_mode,
-                        query=query,
-                    )
+                markdown = self._markdown(page_content.html, url, options)
 
                 # Check for CAPTCHA and solve if enabled
-                captcha_detected = self._looks_like_captcha(page_content.html)
-                if captcha_detected:
+                if self._looks_like_captcha(page_content.html):
                     if self._solve_captcha:
                         LOGGER.info(f"CAPTCHA detected for {url}, attempting to solve...")
                         try:
-                            # Need access to the page for CAPTCHA solving
-                            # Re-fetch with CAPTCHA solving
-                            solved_result = await self._scrape_with_captcha_solving(
-                                url=url,
-                                formats=formats,
-                                only_main_content=only_main_content,
-                                wait_for=wait_for,
-                                timeout=timeout,
-                                screenshot_full_page=screenshot_full_page,
-                                actions=actions,
-                                json_schema=json_schema,
-                                json_prompt=json_prompt,
-                                include_tags=include_tags,
-                                exclude_tags=exclude_tags,
-                                content_mode=content_mode,
-                                query=query,
-                            )
+                            solved_result = await self._scrape_with_captcha_solving(url, options)
                             if solved_result:
                                 return solved_result
                         except Exception as e:
@@ -1354,28 +1061,15 @@ class ScrapeService:
                             )
 
                 this_result = await self._assemble_result(
-                    url=url,
+                    url,
+                    options,
+                    previous_entry,
                     page_content=page_content,
                     browser=browser,
-                    formats=formats,
-                    only_main_content=only_main_content,
-                    include_tags=include_tags,
-                    exclude_tags=exclude_tags,
-                    content_mode=content_mode,
-                    query=query,
                     markdown=markdown,
                     metadata=metadata,
-                    json_schema=json_schema,
-                    json_prompt=json_prompt,
-                    capture_screenshot=capture_screenshot,
-                    capture_pdf=capture_pdf,
-                    content_quality_warnings=None,
-                    wants_change_tracking=wants_change_tracking,
-                    previous_entry=previous_entry,
-                    change_tracking_modes=change_tracking_modes,
-                    max_age=max_age,
-                    cache_variant=cache_variant,
                 )
+                expect = options.expect
                 expect_met = self._expect_satisfied(page_content.html, markdown, expect) if expect is not None else True
                 # Site-builder hint for escalation: a thin result on a known
                 # platform (Wix/Squarespace/Framer) escalates straight to that
@@ -1390,35 +1084,20 @@ class ScrapeService:
                 if owns_browser and browser:
                     await browser.__aexit__(None, None, None)
 
-        except ProviderError as e:
-            if e.context.get("provider") == "llm":
+        except Exception as e:
+            if isinstance(e, ProviderError) and e.context.get("provider") == "llm":
                 # A json-extraction failure is an LLM/config problem, not a
                 # site-fetch problem: the escalation ladder below only varies
                 # the browser engine, which cannot fix it, so refuse cleanly
                 # rather than spending its retry budget on a rescrape.
                 raise
-            http2_error = "ERR_HTTP2_PROTOCOL_ERROR" in str(e)
-            this_result = self._build_failure_result(
-                url=url,
-                error=e,
-                wants_change_tracking=wants_change_tracking,
-                previous_entry=previous_entry,
-            )
-            expect_met = False
-            escalation_platform = None
-        except Exception as e:
             # A mid-fetch error (network, timeout, TLS/HTTP-2 rejection, browser
             # crash) becomes a clean failure result with an honest verdict and an
             # actionable hint — never a raw traceback escaping to the caller. An
             # HTTP/2 protocol error is the one error the ladder can act on (jump
             # to Camoufox's Firefox TLS stack), so flag it for the tail below.
             http2_error = "ERR_HTTP2_PROTOCOL_ERROR" in str(e)
-            this_result = self._build_failure_result(
-                url=url,
-                error=e,
-                wants_change_tracking=wants_change_tracking,
-                previous_entry=previous_entry,
-            )
+            this_result = self._build_failure_result(url, options, previous_entry, error=e)
             expect_met = False
             escalation_platform = None
         else:
@@ -1428,37 +1107,17 @@ class ScrapeService:
         # a recoverable poor verdict (block/CAPTCHA/JS-shell/empty), an unmet
         # `expect`, or an HTTP/2 TLS rejection, walk the stealth/engine ladder
         # within a bounded budget and keep the best-scoring attempt.
-        final_result = await self._escalate(
+        return await self._escalate(
             this_result,
-            url=url,
-            level=_escalation_level,
-            escalate=escalate,
-            expect=expect,
+            url,
+            options,
+            previous_entry,
+            level=level,
             expect_met=expect_met,
             http2_error=http2_error,
-            # A user-pinned engine is respected only at the top of the ladder;
-            # once escalation is in control (level > 0) it chose the engine itself.
-            pinned_engine=((engine is not None or self._engine is not None) if _escalation_level == 0 else False),
-            current_engine=attempt_engine,
-            current_stealth=attempt_stealth,
-            current_prefs=self._firefox_user_prefs,
+            pinned=pinned,
             platform=escalation_platform,
-            retry=_retry,
-            store=self._strategy_store,
-            record_domain=memory_domain,
-            record_wait_for=wait_for,
-            record_only_main=only_main_content,
         )
-        if wrong_static_page is not None and final_result.data is None:
-            if final_result.quality and wrong_static_page.quality:
-                wrong_static_page.quality.attempts = final_result.quality.attempts
-                wrong_static_page.quality.tried = final_result.quality.tried
-            final_result = wrong_static_page
-        if http_attempt is not None and final_result.quality is not None:
-            final_result.quality.tried.insert(0, http_attempt)
-            final_result.quality.attempts += 1
-            final_result.quality.escalated = True
-        return self._finish(final_result, url, telemetry_started, query)
 
     def _finish(self, result: ScrapeResult, url: str, started: float | None, query: str | None) -> ScrapeResult:
         """Attach the query-filter outcome, then record telemetry."""
@@ -1489,33 +1148,33 @@ class ScrapeService:
             self._telemetry.record_scrape(url=url, result=result, latency_ms=latency_ms)
         return result
 
-    def _recover_thin_main_content(
-        self,
-        *,
-        html: str,
-        main_markdown: str,
-        url: str,
-        exclude_tags: list[str] | None,
-        content_mode: float,
-        query: str | None,
-    ) -> str:
+    def _markdown(self, html: str, url: str, options: ScrapeOptions) -> str | None:
+        """The page's markdown when a requested format needs it, with thin-main recovery."""
+        if not {"markdown", "json", "summary"} & set(options.formats):
+            return None
+        markdown = self._convert(html, url, options)
+        if options.only_main_content and not options.include_tags:
+            markdown = self._recover_thin_main_content(html, markdown, url, options)
+        return markdown
+
+    def _convert(self, html: str, url: str, options: ScrapeOptions) -> str:
+        return self._converter.convert(
+            html,
+            base_url=url,
+            only_main_content=options.only_main_content,
+            include_tags=options.include_tags,
+            exclude_tags=options.exclude_tags,
+            content_mode=options.content_mode,
+            query=options.query,
+        )
+
+    def _recover_thin_main_content(self, html: str, main_markdown: str, url: str, options: ScrapeOptions) -> str:
         """Re-extract the full page when only_main_content yielded too little.
 
         When the main-content selector matched a tiny wrapper, the real content
         is dropped. If the full-page extraction is materially richer (and above
         the floor), prefer it; otherwise the page is simply short and the focused
         extraction is kept (so a genuinely small page does not gain nav chrome).
-
-        Args:
-            html: Raw page HTML.
-            main_markdown: The only_main_content markdown already produced.
-            url: Page URL (base for link resolution).
-            exclude_tags: Caller's exclude selectors, reapplied to the full page.
-            content_mode: Precision/recall dial.
-            query: Optional BM25 relevance query.
-
-        Returns:
-            The richer markdown when recovery helps, else ``main_markdown``.
         """
         main_words = len(main_markdown.split())
         if main_words >= _THIN_MAIN_FLOOR:
@@ -1524,15 +1183,7 @@ class ScrapeService:
         if outcome is not None and outcome.applied:
             # The query made main thin; recovering the full page would undo it.
             return main_markdown
-        full = self._converter.convert(
-            html,
-            base_url=url,
-            only_main_content=False,
-            include_tags=None,
-            exclude_tags=exclude_tags,
-            content_mode=content_mode,
-            query=query,
-        )
+        full = self._convert(html, url, options.model_copy(update={"only_main_content": False, "include_tags": None}))
         full_words = len(full.split())
         if full_words >= max(_THIN_MAIN_FLOOR, main_words * _THIN_FALLBACK_RATIO):
             LOGGER.info(
@@ -1546,12 +1197,7 @@ class ScrapeService:
         return main_markdown
 
     def _build_failure_result(
-        self,
-        *,
-        url: str,
-        error: BaseException,
-        wants_change_tracking: bool,
-        previous_entry: Any | None,
+        self, url: str, options: ScrapeOptions, previous_entry: Any | None, *, error: BaseException
     ) -> ScrapeResult:
         """Turn a mid-fetch exception into a clean ScrapeResult with a verdict.
 
@@ -1565,12 +1211,6 @@ class ScrapeService:
         a problem, escalate differently" from "the scraper is broken", because the
         right next action differs and retrying the URL is wasted work for one of
         them.
-
-        Args:
-            url: The URL that failed.
-            error: The raised exception.
-            wants_change_tracking: Whether change tracking was requested.
-            previous_entry: The prior cache entry, when change tracking is on.
 
         Returns:
             A ``success=False`` :class:`ScrapeResult` carrying the verdict and hint.
@@ -1590,7 +1230,7 @@ class ScrapeService:
             # A stealth or wait hint would be actively misleading here: nothing
             # about the request was ever sent to the site.
             pass
-        elif not self._stealth and (bot_suspected or "err_http2_protocol_error" in low_error):
+        elif not options.stealth and (bot_suspected or "err_http2_protocol_error" in low_error):
             error_msg += _stealth_hint(bot_suspected=bot_suspected)
         else:
             hint = remediation_hint(error_msg)
@@ -1607,7 +1247,7 @@ class ScrapeService:
             verdict = QualityVerdict.EMPTY
         quality = QualityAssessment(verdict=verdict, score=0, reasons=[str(error)[:200]])
 
-        if wants_change_tracking and previous_entry is not None:
+        if "changeTracking" in options.formats and previous_entry is not None:
             from supacrawl.models import ChangeTrackingData
 
             return ScrapeResult(
@@ -1627,68 +1267,55 @@ class ScrapeService:
     async def _escalate(
         self,
         result: ScrapeResult,
-        *,
         url: str,
+        options: ScrapeOptions,
+        previous_entry: Any | None,
+        *,
         level: int,
-        escalate: bool,
-        expect: str | None,
         expect_met: bool,
         http2_error: bool,
-        pinned_engine: bool,
-        current_engine: str | None,
-        current_stealth: bool,
-        current_prefs: dict[str, Any] | None,
+        pinned: bool,
         platform: Any | None,
-        retry: Callable[..., Awaitable[ScrapeResult]],
-        store: "StrategyStore | None" = None,
-        record_domain: str | None = None,
-        record_wait_for: int = 0,
-        record_only_main: bool = True,
     ) -> ScrapeResult:
         """Decide whether to try a stronger strategy, and keep the best attempt.
 
         Keys off the runtime quality verdict (#128): a recoverable block/shell/
         empty verdict, an unmet ``expect`` assertion, or an HTTP/2 TLS rejection
         triggers the next rung of the ladder, bounded by the escalation budget.
-        The deeper attempt is run via ``retry`` (a closure capturing the original
-        request), and the better-scoring of the two results is returned.
+        The next rung runs the same options with only its strategy deltas
+        changed, and the better-scoring of the two results is returned.
 
         Args:
             result: This attempt's assembled result.
-            url: The URL (for logging).
+            options: This attempt's options; its engine/stealth/prefs are its strategy.
             level: This attempt's escalation depth.
-            escalate: Whether escalation is enabled at all.
-            expect: The caller's content assertion, if any.
-            expect_met: Whether ``expect`` was satisfied on this attempt.
+            expect_met: Whether ``options.expect`` was satisfied on this attempt.
             http2_error: Whether this attempt failed with an HTTP/2 error.
-            pinned_engine: Whether the caller pinned the engine.
-            current_engine / current_stealth / current_prefs: This attempt's strategy.
+            pinned: Whether the caller pinned the engine (respected only at level 0).
             platform: A detected site-builder platform, or None.
-            retry: Closure that re-runs the scrape one rung deeper.
-
-        Returns:
-            The best :class:`ScrapeResult` across this attempt and any escalation.
         """
+        expect = options.expect
         # Overlay the expect assertion: a page that loaded but never showed the
         # asserted content is a failure regardless of the content verdict.
         result = self._overlay_expect(result, expect=expect, expect_met=expect_met)
         if result.quality is not None:
             result.quality.attempts = level + 1
             result.quality.escalated = level > 0
-            own = _attempt_record(result, _strategy_label(current_engine, current_stealth, current_prefs))
+            own = _attempt_record(result, _strategy_label(options.engine, options.stealth, options.firefox_user_prefs))
             result.quality.tried = [own] if own else []
 
         # Per-domain strategy memory (#130): fold this attempt's (strategy, outcome)
         # into the domain's champion. Each rung records its own observation, so a
         # blocked playwright + a clean camoufox on the same hit teach the store the
         # right champion for next time.
-        if store is not None and record_domain:
-            store.record(
-                record_domain,
-                engine=current_engine,
-                stealth=current_stealth,
-                wait_for=record_wait_for,
-                only_main_content=record_only_main,
+        domain = self._memory_domain(url, options)
+        if self._strategy_store is not None and domain:
+            self._strategy_store.record(
+                domain,
+                engine=options.engine,
+                stealth=options.stealth,
+                wait_for=options.wait_for,
+                only_main_content=options.only_main_content,
                 result=result,
             )
 
@@ -1713,19 +1340,19 @@ class ScrapeService:
         # tell "we deliberately stopped on a CAPTCHA" from "the site was empty".
         # Only at level 0: a CAPTCHA reached after an earlier rung escalated has
         # run more than one attempt, so "stopped after one attempt" would be false.
-        if escalate and level == 0 and captcha_wall and not captcha_escalatable and result.quality is not None:
+        if options.escalate and level == 0 and captcha_wall and not captcha_escalatable and result.quality is not None:
             result.quality.reasons.append(
                 "fail-fast: stopped after one attempt — a stronger engine does not solve a CAPTCHA "
                 "(set SUPACRAWL_CAPTCHA_FAIL_FAST=0 to walk the full ladder, or enable solve_captcha)"
             )
-        if not escalate or not wants_escalation or level >= _MAX_ESCALATIONS:
+        if not options.escalate or not wants_escalation or level >= _MAX_ESCALATIONS:
             return result
 
         rung = _next_escalation(
-            engine=current_engine,
-            stealth=current_stealth,
-            prefs=current_prefs,
-            pinned=pinned_engine,
+            engine=options.engine,
+            stealth=options.stealth,
+            prefs=options.firefox_user_prefs,
+            pinned=pinned,
             http2_error=http2_error,
             platform=platform,
         )
@@ -1733,15 +1360,23 @@ class ScrapeService:
             return result
 
         LOGGER.info("Auto-escalating %s (level %d -> %d): %s", url, level, level + 1, rung.label)
-        escalated = await retry(
-            engine=rung.engine,
-            stealth=rung.stealth,
-            firefox_user_prefs=rung.prefs,
-            retry_wait_for=rung.wait_for,
-            retry_only_main_content=rung.only_main_content,
-            retry_expand_iframes=rung.expand_iframes,
-            retry_actions=rung.actions,
+        overrides = {
+            "only_main_content": rung.only_main_content,
+            "expand_iframes": rung.expand_iframes,
+            "actions": rung.actions,
+        }
+        next_options = options.model_copy(
+            update={
+                "engine": rung.engine,
+                "stealth": rung.stealth,
+                "firefox_user_prefs": rung.prefs,
+                "wait_for": max(options.wait_for, rung.wait_for),
+                # Camoufox generates its own fingerprint and refuses device emulation.
+                "device": None if rung.engine == "camoufox" else options.device,
+                **{k: v for k, v in overrides.items() if v is not None},
+            }
         )
+        escalated = await self._browse(url, next_options, previous_entry, level=level + 1, pinned=False, seeded=False)
         best = self._pick_best(result, escalated)
         if best.quality is not None:
             deepest = escalated.quality.attempts if escalated.quality else level + 2
@@ -1803,50 +1438,35 @@ class ScrapeService:
         score_b = b.quality.score if b.quality else (50 if b.success else 0)
         return b if score_b >= score_a else a
 
-    @staticmethod
-    def _memory_eligible(formats: Sequence[str], actions: list[Any] | None, device: str | None) -> bool:
-        """Whether per-domain strategy memory applies to this request.
+    def _memory_domain(self, url: str, options: ScrapeOptions) -> str | None:
+        """The registrable domain whose learned strategy applies, or None.
 
-        Skipped for special-purpose work — screenshots, PDF capture, action
-        sequences, device emulation — where a learned content-scrape strategy is
-        irrelevant and could mislearn. Content scrapes (markdown/html/links) use it.
+        Strategy memory is skipped for special-purpose work — screenshots, PDF
+        capture, action sequences, device emulation — where a learned
+        content-scrape strategy is irrelevant and could mislearn.
         """
-        if "screenshot" in formats or "pdf" in formats:
-            return False
-        return not (actions or device is not None)
+        from supacrawl.services.strategy_memory import registrable_domain
 
-    def _http_first_eligible(
-        self,
-        formats: Sequence[str],
-        actions: list[Any] | None,
-        engine: str | None,
-        device: str | None,
-    ) -> bool:
+        formats = options.formats
+        if self._strategy_store is None or "screenshot" in formats or "pdf" in formats:
+            return None
+        if options.actions or options.device is not None:
+            return None
+        return registrable_domain(url)
+
+    @staticmethod
+    def _http_first_eligible(options: ScrapeOptions) -> bool:
         """Whether the HTTP-first fast path may be attempted for this request.
 
         The fast path is skipped for browser-only work (screenshots, PDF capture,
         action sequences, device emulation) and whenever stealth or a non-default
         engine is requested — those callers explicitly want the full browser.
-
-        Args:
-            formats: Requested output formats.
-            actions: Action sequence, if any.
-            engine: Per-request engine override.
-            device: Per-request device emulation name.
-
-        Returns:
-            True when a cheap httpx GET is worth trying first.
         """
-        if "screenshot" in formats or "pdf" in formats:
+        if "screenshot" in options.formats or "pdf" in options.formats:
             return False
-        if actions:
+        if options.actions or options.device is not None or options.stealth:
             return False
-        if device is not None:
-            return False
-        if self._stealth:
-            return False
-        effective_engine = engine or self._engine
-        return effective_engine in (None, "playwright")
+        return options.engine in (None, "playwright")
 
     @staticmethod
     def _expect_satisfied(html: str, markdown: str | None, expect: str | None) -> bool:
@@ -1901,28 +1521,7 @@ class ScrapeService:
         return None
 
     async def _try_http_first(
-        self,
-        *,
-        url: str,
-        formats: Sequence[str],
-        timeout: int,
-        only_main_content: bool,
-        include_tags: list[str] | None,
-        exclude_tags: list[str] | None,
-        content_mode: float,
-        query: str | None,
-        expand_iframes: str,
-        headers: dict[str, str] | None,
-        proxy: str | None,
-        json_schema: dict[str, Any] | None,
-        json_prompt: str | None,
-        wants_change_tracking: bool,
-        previous_entry: Any | None,
-        change_tracking_modes: list[str] | None,
-        max_age: int,
-        cache_variant: str | None,
-        expect: str | None,
-        parse_pdf: Literal["fast", "auto", "ocr"] | None,
+        self, url: str, options: ScrapeOptions, previous_entry: Any | None
     ) -> ScrapeResult | None:
         """Attempt to satisfy a scrape with a single httpx GET, no browser.
 
@@ -1940,10 +1539,10 @@ class ScrapeService:
         accept_language = self._locale_config.get_accept_language_header() if self._locale_config else None
         fetched = await fetch_static(
             url,
-            timeout_ms=timeout,
-            headers=headers,
+            timeout_ms=options.timeout,
+            headers=options.headers,
             accept_language=accept_language,
-            proxy=proxy or self._proxy,
+            proxy=options.proxy,
         )
         if fetched is None:
             return None
@@ -1952,22 +1551,10 @@ class ScrapeService:
         # application/octet-stream / missing content-type — fetch_static handles
         # the sniff and only sets raw_bytes when bytes are confirmed as PDF).
         if fetched.raw_bytes is not None:
-            if parse_pdf is not None:
+            if options.parse_pdf is not None:
                 # Route to the PDF extractor using the already-fetched bytes —
                 # no second download.
-                return await self._scrape_pdf(
-                    url=url,
-                    mode=parse_pdf,
-                    formats=formats,
-                    json_schema=json_schema,
-                    json_prompt=json_prompt,
-                    max_age=max_age,
-                    cache_variant=cache_variant,
-                    wants_change_tracking=wants_change_tracking,
-                    previous_entry=previous_entry,
-                    change_tracking_modes=change_tracking_modes,
-                    pdf_bytes=fetched.raw_bytes,
-                )
+                return await self._scrape_pdf(url, options, previous_entry, pdf_bytes=fetched.raw_bytes)
             # PDF parsing is disabled: escalate to the browser rather than
             # returning an empty success (html="" is not usable content).
             # Mirrors the behaviour of the .pdf-extension path when parse_pdf
@@ -1983,32 +1570,18 @@ class ScrapeService:
             if fetched.status_code >= 400 or not html.strip():
                 return None
             return await self._assemble_result(
-                url=url,
+                url,
+                options,
+                previous_entry,
                 page_content=PageContent(url=fetched.url, html=html, title=None, status_code=fetched.status_code),
                 browser=self._browser or BrowserManager(locale_config=self._locale_config),
-                formats=formats,
-                only_main_content=only_main_content,
-                include_tags=include_tags,
-                exclude_tags=exclude_tags,
-                content_mode=content_mode,
-                query=query,
                 markdown=html,
                 metadata=PageMetadata(*([None] * 11)),
-                json_schema=json_schema,
-                json_prompt=json_prompt,
-                capture_screenshot=False,
-                capture_pdf=False,
-                content_quality_warnings=None,
-                wants_change_tracking=wants_change_tracking,
-                previous_entry=previous_entry,
-                change_tracking_modes=change_tracking_modes,
-                max_age=max_age,
-                cache_variant=cache_variant,
             )
 
         # Iframes are expanded only in the browser; if the page has any and the
         # caller wants them expanded, escalate so no embedded content is lost.
-        if expand_iframes != "none" and "<iframe" in html.lower():
+        if options.expand_iframes != "none" and "<iframe" in html.lower():
             LOGGER.debug("HTTP-first escalating %s: iframe expansion requested", url)
             return None
 
@@ -2036,32 +1609,12 @@ class ScrapeService:
             LOGGER.debug("HTTP-first escalating %s: collapsed disclosures need expanding", url)
             return None
 
-        # Compute markdown only when a format needs it (mirrors the browser path).
-        markdown = None
-        if "markdown" in formats or "json" in formats or "summary" in formats:
-            markdown = self._converter.convert(
-                html,
-                base_url=url,
-                only_main_content=only_main_content,
-                include_tags=include_tags,
-                exclude_tags=exclude_tags,
-                content_mode=content_mode,
-                query=query,
-            )
-            # The same thin-main recovery the browser path runs: a product grid
-            # or listing whose main-content prune leaves a few words is a static
-            # page over-pruned, not a page that needs a browser. Without it the
-            # density check below read 22 words on a 50 KB catalogue page and
-            # launched a browser that recovered the identical HTML.
-            if markdown is not None and only_main_content and not include_tags:
-                markdown = self._recover_thin_main_content(
-                    html=html,
-                    main_markdown=markdown,
-                    url=url,
-                    exclude_tags=exclude_tags,
-                    content_mode=content_mode,
-                    query=query,
-                )
+        # The same markdown and thin-main recovery the browser path runs: a
+        # product grid or listing whose main-content prune leaves a few words is
+        # a static page over-pruned, not a page that needs a browser. Without it
+        # the density check below read 22 words on a 50 KB catalogue page and
+        # launched a browser that recovered the identical HTML.
+        markdown = self._markdown(html, url, options)
 
         # The density-based bot and quality heuristics need a real word count.
         # When markdown was not produced for output (e.g. a links-only request),
@@ -2088,12 +1641,14 @@ class ScrapeService:
             if quality_reason.startswith("HARD:"):
                 LOGGER.debug("HTTP-first escalating %s: content quality hard-failed", url)
                 return None
-            content_quality_warnings = [f"{quality_reason[len('SOFT: ') :]} {thin_content_hint(only_main_content)}"]
+            content_quality_warnings = [
+                f"{quality_reason[len('SOFT: ') :]} {thin_content_hint(options.only_main_content)}"
+            ]
 
         # Caller asserted specific content; if a cheap GET doesn't satisfy it the
         # content is likely hydrated client-side, so escalate to the browser.
-        if expect is not None and not self._expect_satisfied(html, markdown, expect):
-            LOGGER.debug("HTTP-first escalating %s: expected content %r not present", url, expect)
+        if options.expect is not None and not self._expect_satisfied(html, markdown, options.expect):
+            LOGGER.debug("HTTP-first escalating %s: expected content %r not present", url, options.expect)
             return None
 
         LOGGER.debug("HTTP-first served %s without a browser (HTTP %d)", url, fetched.status_code)
@@ -2106,53 +1661,27 @@ class ScrapeService:
         page_content = PageContent(url=fetched.url, html=html, title=metadata.title, status_code=fetched.status_code)
 
         return await self._assemble_result(
-            url=url,
+            url,
+            options,
+            previous_entry,
             page_content=page_content,
             browser=extractor,
-            formats=formats,
-            only_main_content=only_main_content,
-            include_tags=include_tags,
-            exclude_tags=exclude_tags,
-            content_mode=content_mode,
-            query=query,
             markdown=markdown,
             metadata=metadata,
-            json_schema=json_schema,
-            json_prompt=json_prompt,
-            capture_screenshot=False,
-            capture_pdf=False,
             content_quality_warnings=content_quality_warnings,
-            wants_change_tracking=wants_change_tracking,
-            previous_entry=previous_entry,
-            change_tracking_modes=change_tracking_modes,
-            max_age=max_age,
-            cache_variant=cache_variant,
         )
 
     async def _assemble_result(
         self,
-        *,
         url: str,
+        options: ScrapeOptions,
+        previous_entry: Any | None,
+        *,
         page_content: PageContent,
         browser: BrowserManager,
-        formats: Sequence[str],
-        only_main_content: bool,
-        include_tags: list[str] | None,
-        exclude_tags: list[str] | None,
-        content_mode: float,
-        query: str | None,
         markdown: str | None,
         metadata: PageMetadata,
-        json_schema: dict[str, Any] | None,
-        json_prompt: str | None,
-        capture_screenshot: bool,
-        capture_pdf: bool,
-        content_quality_warnings: list[str] | None,
-        wants_change_tracking: bool,
-        previous_entry: Any | None,
-        change_tracking_modes: list[str] | None,
-        max_age: int,
-        cache_variant: str | None,
+        content_quality_warnings: list[str] | None = None,
     ) -> ScrapeResult:
         """Build a ScrapeResult from fetched page content and cache it.
 
@@ -2173,12 +1702,10 @@ class ScrapeService:
         screenshot_b64 = None
         pdf_b64 = None
         json_data = None
+        formats = options.formats
 
         if "html" in formats:
-            # Clean HTML (boilerplate removed)
-            html = self._get_clean_html(
-                page_content.html, only_main_content, include_tags=include_tags, exclude_tags=exclude_tags
-            )
+            html = self._get_clean_html(page_content.html, options)
 
         if "rawHtml" in formats:
             raw_html = page_content.html
@@ -2204,15 +1731,15 @@ class ScrapeService:
         if "structuredData" in formats or page_content.status_code == 429:
             structured_data = extract_structured_data(page_content.html, base_url=observed_url)
 
-        if capture_screenshot and page_content.screenshot:
+        if "screenshot" in formats and page_content.screenshot:
             screenshot_b64 = base64.b64encode(page_content.screenshot).decode("utf-8")
 
-        if capture_pdf and page_content.pdf:
+        if "pdf" in formats and page_content.pdf:
             pdf_b64 = base64.b64encode(page_content.pdf).decode("utf-8")
 
         if "json" in formats:
             # Perform LLM extraction
-            json_data = await self._extract_json(markdown or "", json_schema, json_prompt, strict=True)
+            json_data = await self._extract_json(markdown or "", options.json_schema, options.json_prompt, strict=True)
 
         if "summary" in formats:
             # Generate LLM summary of the page content
@@ -2222,19 +1749,13 @@ class ScrapeService:
         word_count = len(markdown.split()) if markdown else None
 
         # Process action results (screenshots and scrapes)
-        actions_output = self._process_action_results(
-            page_content.action_results,
-            only_main_content=only_main_content,
-            include_tags=include_tags,
-            exclude_tags=exclude_tags,
-            content_mode=content_mode,
-            query=query,
-        )
+        actions_output = self._process_action_results(page_content.action_results, options)
 
         # Compute change tracking if requested
         change_tracking = None
         current_content_hash = None
-        if wants_change_tracking:
+        change_tracking_modes = options.change_tracking_modes
+        if "changeTracking" in formats:
             current_content_hash = _compute_content_hash(markdown)
             change_tracking = _build_change_tracking(
                 previous_entry=previous_entry,
@@ -2250,8 +1771,8 @@ class ScrapeService:
                     previous_entry=previous_entry,
                     current_markdown=markdown,
                     current_json=json_data,
-                    json_schema=json_schema,
-                    json_prompt=json_prompt,
+                    json_schema=options.json_schema,
+                    json_prompt=options.json_prompt,
                 )
                 if json_comparison:
                     change_tracking.json_changes = json_comparison
@@ -2337,38 +1858,26 @@ class ScrapeService:
             ),
         )
 
-        # Store in cache if max_age > 0 and cache is configured
-        # When change tracking is active, auto-enable caching so future
-        # comparisons have a previous version to diff against. A hard-fail result
-        # (block page, soft-404, empty) is never cached: caching it would serve a
-        # stale block on the next hit and clobber a good previous version.
-        effective_max_age = max_age
-        if wants_change_tracking and effective_max_age <= 0:
-            effective_max_age = 365 * 24 * 3600  # 1 year default for change tracking
-        if effective_max_age > 0 and self._cache and result.success:
-            self._cache.set(
-                url,
-                result.model_dump(),
-                effective_max_age,
-                variant=cache_variant,
-                content_hash=current_content_hash,
-            )
+        return self._store(url, options, result, current_content_hash)
 
+    def _store(self, url: str, options: ScrapeOptions, result: ScrapeResult, content_hash: str | None) -> ScrapeResult:
+        """Cache a usable result when max_age > 0, and for a year under change tracking.
+
+        Change tracking needs a previous version to diff against. A hard-fail
+        result (block page, soft-404, empty) is never cached: caching it would
+        serve a stale block on the next hit and clobber a good previous version.
+        """
+        max_age = options.max_age
+        if "changeTracking" in options.formats and max_age <= 0:
+            max_age = 365 * 24 * 3600
+        if max_age > 0 and self._cache and result.success:
+            self._cache.set(
+                url, result.model_dump(), max_age, variant=_cache_variant(options), content_hash=content_hash
+            )
         return result
 
     async def _scrape_pdf(
-        self,
-        url: str,
-        mode: Literal["fast", "auto", "ocr"],
-        formats: Sequence[str],
-        json_schema: dict[str, Any] | None = None,
-        json_prompt: str | None = None,
-        max_age: int = 0,
-        cache_variant: str | None = None,
-        wants_change_tracking: bool = False,
-        previous_entry: Any | None = None,
-        change_tracking_modes: list[str] | None = None,
-        pdf_bytes: bytes | None = None,
+        self, url: str, options: ScrapeOptions, previous_entry: Any | None, *, pdf_bytes: bytes | None = None
     ) -> ScrapeResult:
         """Scrape a PDF URL by downloading and extracting text.
 
@@ -2383,6 +1892,8 @@ class ScrapeService:
         from supacrawl.services.pdf import parse_pdf as do_parse_pdf
 
         try:
+            mode = options.parse_pdf
+            assert mode is not None  # only a request with PDF parsing on is routed here
             pdf_result = await do_parse_pdf(url=url, mode=mode, pdf_bytes=pdf_bytes)
         except ImportError as e:
             # A missing PDF extra is supacrawl's own environment, not the document.
@@ -2421,9 +1932,10 @@ class ScrapeService:
         # LLM-powered features on extracted markdown
         json_data = None
         summary = None
+        formats = options.formats
 
         if "json" in formats:
-            json_data = await self._extract_json(markdown or "", json_schema, json_prompt, strict=True)
+            json_data = await self._extract_json(markdown or "", options.json_schema, options.json_prompt, strict=True)
 
         if "summary" in formats and markdown:
             summary = await self._generate_summary(markdown)
@@ -2434,13 +1946,13 @@ class ScrapeService:
         # Change tracking
         change_tracking = None
         current_content_hash = None
-        if wants_change_tracking:
+        if "changeTracking" in formats:
             current_content_hash = _compute_content_hash(markdown)
             change_tracking = _build_change_tracking(
                 previous_entry=previous_entry,
                 current_hash=current_content_hash,
                 current_markdown=markdown,
-                change_tracking_modes=change_tracking_modes,
+                change_tracking_modes=options.change_tracking_modes,
             )
 
         # PDF quality: catch garbled (fused-word) extraction and empty PDFs
@@ -2468,20 +1980,7 @@ class ScrapeService:
             ),
         )
 
-        # Cache the result (never cache an unusable extraction)
-        effective_max_age = max_age
-        if wants_change_tracking and effective_max_age <= 0:
-            effective_max_age = 365 * 24 * 3600
-        if effective_max_age > 0 and self._cache and result.success:
-            self._cache.set(
-                url,
-                result.model_dump(),
-                effective_max_age,
-                variant=cache_variant,
-                content_hash=current_content_hash,
-            )
-
-        return result
+        return self._store(url, options, result, current_content_hash)
 
     @staticmethod
     def _extract_links_from_html(html: str, base_url: str) -> list[str]:
@@ -2515,24 +2014,10 @@ class ScrapeService:
                 links.append(href)
         return links
 
-    def _get_clean_html(
-        self,
-        html: str,
-        only_main_content: bool,
-        include_tags: list[str] | None = None,
-        exclude_tags: list[str] | None = None,
-    ) -> str:
-        """Get cleaned HTML with boilerplate removed.
-
-        Args:
-            html: Raw HTML
-            only_main_content: Extract main content only
-            include_tags: CSS selectors for elements to include
-            exclude_tags: CSS selectors for elements to exclude
-
-        Returns:
-            Cleaned HTML string
-        """
+    @staticmethod
+    def _get_clean_html(html: str, options: ScrapeOptions) -> str:
+        """Get cleaned HTML with boilerplate removed."""
+        include_tags, exclude_tags = options.include_tags, options.exclude_tags
         soup = BeautifulSoup(html, "html.parser")
 
         # Remove boilerplate
@@ -2565,7 +2050,7 @@ class ScrapeService:
                 return str(wrapper)
 
         # Find main content if requested
-        if only_main_content:
+        if options.only_main_content:
             for selector in ["main", "article", "[role='main']", ".content", "#content"]:
                 main = soup.select_one(selector)
                 if main:
@@ -2790,24 +2275,8 @@ class ScrapeService:
 
         return changes if changes else None
 
-    def _process_action_results(
-        self,
-        action_results: list[Any] | None,
-        only_main_content: bool = True,
-        include_tags: list[str] | None = None,
-        exclude_tags: list[str] | None = None,
-        content_mode: float = 0.5,
-        query: str | None = None,
-    ) -> ActionsOutput | None:
+    def _process_action_results(self, action_results: list[Any] | None, options: ScrapeOptions) -> ActionsOutput | None:
         """Process action results to extract screenshots and scrapes.
-
-        Args:
-            action_results: List of ActionResult objects from ActionRunner
-            only_main_content: Whether to extract main content for markdown conversion
-            include_tags: CSS selectors for elements to include
-            exclude_tags: CSS selectors for elements to exclude
-            content_mode: Precision/recall dial in [0.0, 1.0].
-            query: Optional query string for section-relevance filtering.
 
         Returns:
             ActionsOutput with screenshots and scrapes, or None if no results
@@ -2827,15 +2296,7 @@ class ScrapeService:
             # Handle scrape actions
             if result.action_type == "scrape" and result.scrape:
                 # Convert HTML to markdown
-                scrape_markdown = self._converter.convert(
-                    result.scrape.html,
-                    base_url=result.scrape.url,
-                    only_main_content=only_main_content,
-                    include_tags=include_tags,
-                    exclude_tags=exclude_tags,
-                    content_mode=content_mode,
-                    query=query,
-                )
+                scrape_markdown = self._convert(result.scrape.html, result.scrape.url, options)
 
                 scrapes.append(
                     ScrapeActionResult(
@@ -2884,41 +2345,11 @@ class ScrapeService:
 
         return any(re.search(pattern, html, re.IGNORECASE) for pattern in captcha_patterns)
 
-    async def _scrape_with_captcha_solving(
-        self,
-        url: str,
-        formats: list[Any],
-        only_main_content: bool,
-        wait_for: int,
-        timeout: int,
-        screenshot_full_page: bool,
-        actions: list[Any] | None,
-        json_schema: dict[str, Any] | None,
-        json_prompt: str | None,
-        include_tags: list[str] | None,
-        exclude_tags: list[str] | None,
-        content_mode: float = 0.5,
-        query: str | None = None,
-    ) -> ScrapeResult | None:
+    async def _scrape_with_captcha_solving(self, url: str, options: ScrapeOptions) -> ScrapeResult | None:
         """Scrape a URL with CAPTCHA solving enabled.
 
         This method creates a new browser context, navigates to the page,
         detects and solves any CAPTCHA, then continues scraping.
-
-        Args:
-            url: URL to scrape
-            formats: Output formats
-            only_main_content: Extract main content only
-            wait_for: Additional wait time after page load
-            timeout: Page load timeout
-            screenshot_full_page: Full page screenshot
-            actions: Actions to execute
-            json_schema: JSON schema for extraction
-            json_prompt: Prompt for JSON extraction
-            include_tags: CSS selectors to include
-            exclude_tags: CSS selectors to exclude
-            content_mode: Precision/recall dial in [0.0, 1.0].
-            query: Optional query string for section-relevance filtering.
 
         Returns:
             ScrapeResult if successful, None if CAPTCHA solving failed
@@ -2946,11 +2377,11 @@ class ScrapeService:
         # Create browser context for CAPTCHA solving
         browser = BrowserManager(
             headless=self._headless,
-            timeout_ms=timeout,
+            timeout_ms=options.timeout,
             locale_config=self._locale_config,
-            stealth=self._stealth,
-            proxy=self._proxy,
-            engine=self._engine,
+            stealth=options.stealth,
+            proxy=options.proxy,
+            engine=options.engine,
         )
 
         try:
@@ -2969,7 +2400,7 @@ class ScrapeService:
                 # per-request re-validation BrowserManager's guarded paths get
                 # (#152) before navigating.
                 await _install_navigation_guard(page)
-                await page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+                await page.goto(url, wait_until="domcontentloaded", timeout=options.timeout)
 
                 # Detect and solve CAPTCHA
                 solver = CaptchaSolver()
@@ -2992,25 +2423,16 @@ class ScrapeService:
 
                         # Build ScrapeResult from the solved page
                         # This is a simplified version - we could extract more data
-                        markdown = self._converter.convert(
-                            html,
-                            base_url=url,
-                            only_main_content=only_main_content,
-                            include_tags=include_tags,
-                            exclude_tags=exclude_tags,
-                            content_mode=content_mode,
-                            query=query,
-                        )
+                        markdown = self._convert(html, url, options)
 
                         metadata = await browser.extract_metadata(html)
 
+                        formats = options.formats
                         return ScrapeResult(
                             success=True,
                             data=ScrapeData(
                                 markdown=markdown if "markdown" in formats else None,
-                                html=self._get_clean_html(html, only_main_content, include_tags, exclude_tags)
-                                if "html" in formats
-                                else None,
+                                html=self._get_clean_html(html, options) if "html" in formats else None,
                                 raw_html=html if "rawHtml" in formats else None,
                                 metadata=ScrapeMetadata(
                                     title=metadata.title,

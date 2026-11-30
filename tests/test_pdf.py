@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services._pdf_sniff import MAX_PDF_SIZE, is_pdf_bytes
 from supacrawl.services.pdf import (
     MIN_WORDS_FOR_SUCCESS,
@@ -594,9 +595,7 @@ class TestScrapeServicePdfRouting:
         ):
             service = ScrapeService(headless=True)
             result = await service.scrape(
-                url="https://example.com/report.pdf",
-                formats=["markdown"],
-                parse_pdf="fast",
+                "https://example.com/report.pdf", ScrapeOptions(formats=["markdown"], parse_pdf="fast")
             )
 
             assert result.success is True
@@ -619,9 +618,7 @@ class TestScrapeServicePdfRouting:
             # the important thing is that PDF detection was NOT called
             with contextlib.suppress(Exception):  # Expected to fail (no browser)
                 await service.scrape(
-                    url="https://example.com/report.pdf",
-                    formats=["markdown"],
-                    parse_pdf=None,
+                    "https://example.com/report.pdf", ScrapeOptions(formats=["markdown"], parse_pdf=None)
                 )
 
             mock_detect.assert_not_called()
@@ -639,9 +636,7 @@ class TestScrapeServicePdfRouting:
             service = ScrapeService(headless=True)
             with contextlib.suppress(Exception):  # Expected to fail (no browser)
                 await service.scrape(
-                    url="https://example.com/handbook/document/123",
-                    formats=["markdown"],
-                    parse_pdf="auto",
+                    "https://example.com/handbook/document/123", ScrapeOptions(formats=["markdown"], parse_pdf="auto")
                 )
 
             mock_url_check.assert_called_once()
@@ -669,9 +664,7 @@ class TestScrapeServicePdfRouting:
         ):
             service = ScrapeService(headless=True)
             result = await service.scrape(
-                url="https://example.com/report.pdf",
-                formats=["markdown"],
-                parse_pdf="fast",
+                "https://example.com/report.pdf", ScrapeOptions(formats=["markdown"], parse_pdf="fast")
             )
 
             assert result.success is True
@@ -715,9 +708,7 @@ class TestScrapeServicePdfRouting:
 
             service = ScrapeService(headless=True)
             result = await service.scrape(
-                url="https://arxiv.org/pdf/1706.03762",
-                formats=["markdown"],
-                parse_pdf="fast",
+                "https://arxiv.org/pdf/1706.03762", ScrapeOptions(formats=["markdown"], parse_pdf="fast")
             )
 
         assert result.success is True
@@ -760,9 +751,7 @@ class TestScrapeServicePdfRouting:
 
             service = ScrapeService(headless=True)
             result = await service.scrape(
-                url="https://example.com/download/doc",
-                formats=["markdown"],
-                parse_pdf="fast",
+                "https://example.com/download/doc", ScrapeOptions(formats=["markdown"], parse_pdf="fast")
             )
 
         assert result.success is True
@@ -794,11 +783,7 @@ class TestScrapeServicePdfRouting:
             mock_client_cls.return_value.get = AsyncMock(return_value=mock_response)
 
             service = ScrapeService(headless=True)
-            await service.scrape(
-                url="https://example.com/",
-                formats=["markdown"],
-                parse_pdf="fast",
-            )
+            await service.scrape("https://example.com/", ScrapeOptions(formats=["markdown"], parse_pdf="fast"))
 
         # HTML page must not be passed to parse_pdf
         mock_parse.assert_not_called()
@@ -826,28 +811,9 @@ class TestScrapeServicePdfRouting:
             )
 
             service = ScrapeService(headless=True)
-            result = await service._try_http_first(
-                url="https://example.com/report",
-                formats=["markdown"],
-                timeout=30000,
-                only_main_content=True,
-                include_tags=None,
-                exclude_tags=None,
-                content_mode=0.35,
-                query=None,
-                expand_iframes="none",
-                headers=None,
-                proxy=None,
-                json_schema=None,
-                json_prompt=None,
-                wants_change_tracking=False,
-                previous_entry=None,
-                change_tracking_modes=None,
-                max_age=0,
-                cache_variant=None,
-                expect=None,
-                parse_pdf=None,
-            )
+
+            options = ScrapeOptions(timeout=30000, content_mode=0.35, expand_iframes="none", parse_pdf=None)
+            result = await service._try_http_first("https://example.com/report", options, None)
 
         # Must return None so the caller escalates to the browser path, not an
         # empty successful ScrapeResult.
@@ -909,20 +875,16 @@ class TestPdfCacheVariant:
             with tempfile.TemporaryDirectory() as tmpdir:
                 service = ScrapeService(headless=True, cache_dir=Path(tmpdir))
                 result = await service.scrape(
-                    url="https://example.com/report.pdf",
-                    formats=["markdown"],
-                    parse_pdf="fast",
-                    max_age=3600,
+                    "https://example.com/report.pdf",
+                    ScrapeOptions(formats=["markdown"], parse_pdf="fast", max_age=3600),
                 )
 
                 assert result.success is True
 
                 # Second call should hit cache
                 result2 = await service.scrape(
-                    url="https://example.com/report.pdf",
-                    formats=["markdown"],
-                    parse_pdf="fast",
-                    max_age=3600,
+                    "https://example.com/report.pdf",
+                    ScrapeOptions(formats=["markdown"], parse_pdf="fast", max_age=3600),
                 )
 
                 assert result2.success is True

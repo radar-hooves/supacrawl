@@ -15,7 +15,7 @@ from supacrawl.api.models.scrape import (
     ScrapeRequest,
     ScrapeResponse,
 )
-from supacrawl.models import DEFAULT_MOBILE_DEVICE, ScrapeResult
+from supacrawl.models import DEFAULT_MOBILE_DEVICE, ScrapeOptions, ScrapeResult
 from supacrawl.services import ScrapeService
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,9 @@ def _translate_proxy(value: str | bool | None) -> str | None:
 
 
 def _build_service_kwargs(req: ScrapeRequest) -> dict[str, Any]:
-    """Translate a v2 request into keyword arguments for ``ScrapeService.scrape()``."""
+    """Translate a v2 request into :class:`ScrapeOptions` fields, leaving out what the caller left unset."""
+    # maxAge: v2 sends milliseconds; service expects seconds. storeInCache: false bypasses the cache.
+    max_age = 0 if req.store_in_cache is False else (req.max_age // 1000 if req.max_age is not None else None)
     kwargs: dict[str, Any] = {
         "formats": req.formats,
         "only_main_content": req.only_main_content,
@@ -49,38 +51,16 @@ def _build_service_kwargs(req: ScrapeRequest) -> dict[str, Any]:
         "include_tags": req.include_tags,
         "exclude_tags": req.exclude_tags,
         "actions": req.actions,
+        "headers": req.headers or None,
+        "device": DEFAULT_MOBILE_DEVICE if req.mobile else None,
+        "max_age": max_age,
+        "proxy": _translate_proxy(req.proxy),
+        "content_mode": req.content_mode,
+        "query": req.query,
+        "http_first": req.http_first,
+        "expect": req.expect,
     }
-
-    if req.headers:
-        kwargs["headers"] = req.headers
-
-    if req.mobile:
-        kwargs["device"] = DEFAULT_MOBILE_DEVICE
-
-    # maxAge: v2 sends milliseconds; service expects seconds.
-    if req.max_age is not None:
-        kwargs["max_age"] = req.max_age // 1000
-
-    # storeInCache: false -> bypass cache entirely.
-    if req.store_in_cache is False:
-        kwargs["max_age"] = 0
-
-    proxy = _translate_proxy(req.proxy)
-    if proxy is not None:
-        kwargs["proxy"] = proxy
-
-    if req.content_mode is not None:
-        kwargs["content_mode"] = req.content_mode
-
-    if req.query is not None:
-        kwargs["query"] = req.query
-
-    kwargs["http_first"] = req.http_first
-
-    if req.expect is not None:
-        kwargs["expect"] = req.expect
-
-    return kwargs
+    return {k: v for k, v in kwargs.items() if v is not None}
 
 
 def _scrape_result_to_response(result: ScrapeResult) -> ScrapeResponse:
@@ -152,6 +132,5 @@ async def scrape(
     _api_key: str | None = Depends(get_api_key),
 ) -> ScrapeResponse:
     """Scrape a single URL (Firecrawl v2-compatible)."""
-    kwargs = _build_service_kwargs(req)
-    result = await service.scrape(url=req.url, **kwargs)
+    result = await service.scrape(req.url, ScrapeOptions(**_build_service_kwargs(req)))
     return _scrape_result_to_response(result)

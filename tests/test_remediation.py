@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import PageContent, PageMetadata
 from supacrawl.services.remediation import remediation_hint, thin_content_hint
 from supacrawl.services.scrape import ScrapeService
@@ -107,7 +108,7 @@ class TestThinContentVerdictCarriesRemediation:
         )
 
         service = ScrapeService(browser=browser)
-        result = await service.scrape("https://x.example", formats=["markdown"], http_first=False)
+        result = await service.scrape("https://x.example", ScrapeOptions(formats=["markdown"], http_first=False))
 
         # The runtime quality signal (#128) carries the thin-content verdict and a
         # concrete recovery suggestion in place of the old free-text SOFT warning.

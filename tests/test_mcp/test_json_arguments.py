@@ -55,7 +55,7 @@ def batch_surface(mock_api_client) -> FastMCP:
     ``mock_scrape_service`` fixture's stub ``model_dump`` lambda takes no
     kwargs and only suits the single-URL scrape tool tests."""
 
-    async def _scrape(url: str, **_kwargs: object) -> ScrapeResult:
+    async def _scrape(url: str, *_: object) -> ScrapeResult:
         return ScrapeResult(
             success=True,
             data=ScrapeData(markdown=f"# {url}\n\nContent", metadata=ScrapeMetadata(source_url=url)),

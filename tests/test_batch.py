@@ -48,7 +48,7 @@ def _make_mock_scrape_service(results: dict[str, ScrapeResult]) -> MagicMock:
     """
     mock = MagicMock()
 
-    async def _scrape(url: str, **kwargs: object) -> ScrapeResult:
+    async def _scrape(url: str, *_: object) -> ScrapeResult:
         return results[url]
 
     mock.scrape = AsyncMock(side_effect=_scrape)
@@ -204,7 +204,7 @@ class TestRunBatchScrapeRetry:
         """A URL that fails is retried up to the ``retry`` budget."""
         call_counts: dict[str, int] = {"https://flaky.com": 0}
 
-        async def _flaky_scrape(url: str, **kwargs: object) -> ScrapeResult:
+        async def _flaky_scrape(url: str, *_: object) -> ScrapeResult:
             call_counts[url] = call_counts.get(url, 0) + 1
             return _make_scrape_result(url, success=False)
 
@@ -227,7 +227,7 @@ class TestRunBatchScrapeRetry:
         """A URL that fails twice then succeeds on the third attempt records success."""
         attempt: dict[str, int] = {"n": 0}
 
-        async def _eventually_ok(url: str, **kwargs: object) -> ScrapeResult:
+        async def _eventually_ok(url: str, *_: object) -> ScrapeResult:
             attempt["n"] += 1
             if attempt["n"] < 3:
                 return _make_scrape_result(url, success=False)
@@ -256,7 +256,7 @@ class TestRunBatchScrapeConcurrencyLimit:
         peak: dict[str, int] = {"current": 0, "max": 0}
         lock = asyncio.Lock()
 
-        async def _slow_scrape(url: str, **kwargs: object) -> ScrapeResult:
+        async def _slow_scrape(url: str, *_: object) -> ScrapeResult:
             async with lock:
                 peak["current"] += 1
                 if peak["current"] > peak["max"]:
@@ -469,7 +469,7 @@ class TestRunBatchScrapeDomainLeader:
     async def test_siblings_wait_for_the_first_url_of_their_domain(self) -> None:
         order: list[str] = []
 
-        async def _scrape(url: str, **kwargs: object) -> ScrapeResult:
+        async def _scrape(url: str, *_: object) -> ScrapeResult:
             order.append(f"start {url}")
             await asyncio.sleep(0.01)
             order.append(f"end {url}")

@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import BrowserManager, PageContent, PageMetadata
 from supacrawl.services.crawl import CrawlService
 from supacrawl.services.map import MapService
@@ -74,8 +75,7 @@ class TestScrapeServiceHeadlessPropagation:
         the successful result proves the path actually executed rather than being
         short-circuited and asserted vacuously.
         """
-        service = ScrapeService(headless=True, stealth=True)
-        assert service._owns_browser is True
+        service = ScrapeService(headless=True)
 
         fake_browser = MagicMock()
         fake_browser.__aenter__ = AsyncMock(return_value=fake_browser)
@@ -106,7 +106,9 @@ class TestScrapeServiceHeadlessPropagation:
 
         make_browser = MagicMock(return_value=fake_browser)
         with patch("supacrawl.services.scrape.BrowserManager", make_browser):
-            result = await service.scrape("https://example.com", formats=["markdown"], http_first=False)
+            result = await service.scrape(
+                "https://example.com", ScrapeOptions(formats=["markdown"], http_first=False, stealth=True)
+            )
 
         make_browser.assert_called_once()
         assert make_browser.call_args.kwargs["headless"] is True

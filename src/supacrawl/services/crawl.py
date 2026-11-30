@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlparse
 
 from supacrawl.discovery.robots import RobotsConfig, fetch_robots, is_url_allowed
-from supacrawl.models import CrawlEvent, ScrapeData
+from supacrawl.models import CrawlEvent, ScrapeData, ScrapeOptions
 from supacrawl.services.browser import BrowserManager
 from supacrawl.services.map import MapService
 from supacrawl.services.scrape import ScrapeService
@@ -190,7 +190,7 @@ class CrawlService:
                 disallowed URLs before scraping (a declared Crawl-delay also raises
                 the per-host gap). Default False: the crawl fetches the URLs it is
                 given without consulting robots.txt.
-            scrape_options: Extra keyword arguments for each page's ``ScrapeService.scrape``
+            scrape_options: Further :class:`ScrapeOptions` fields for each page
                 (only_main_content, wait_for, include_tags, ...).
             request_delay: Minimum seconds between requests to the same host
                 (default 0.0, i.e. no throttle). Set a positive value to space out
@@ -202,6 +202,14 @@ class CrawlService:
         """
         self._formats = formats or ["markdown"]
         self._save_files = save_files
+        options = ScrapeOptions(
+            change_tracking_modes=change_tracking_modes,
+            expand_iframes=expand_iframes,
+            engine=engine,
+            stealth=stealth or None,
+            proxy=proxy,
+            **(scrape_options or {}),
+        )
 
         try:
             if self._injected_browser is not None:
@@ -232,13 +240,10 @@ class CrawlService:
                     allow_external_links=allow_external_links,
                     concurrency=concurrency,
                     wait_until=wait_until,
-                    change_tracking_modes=change_tracking_modes,
-                    expand_iframes=expand_iframes,
-                    engine=engine,
+                    options=options,
                     headers=headers,
                     respect_robots=respect_robots,
                     request_delay=request_delay,
-                    scrape_options=scrape_options,
                 ):
                     yield event
             else:
@@ -252,8 +257,9 @@ class CrawlService:
                 # the deterministic champion and the per-page seeds match it — the
                 # coordination the issue flagged: no shared pin fighting a per-page
                 # explore. A user-pinned engine/stealth still wins over memory.
-                seed_engine, seed_stealth = engine, stealth
-                if self._strategy_store is not None and engine is None and not stealth:
+                seed_engine: str | None = options.engine
+                seed_stealth = options.stealth
+                if self._strategy_store is not None and seed_engine is None and not seed_stealth:
                     from supacrawl.services.scrape import _engine_available, _resolve_engine_stealth
                     from supacrawl.services.strategy_memory import _engine_cost, registrable_domain
 
@@ -285,7 +291,7 @@ class CrawlService:
                     headless=headless,
                     locale_config=locale_config,
                     stealth=seed_stealth,
-                    proxy=proxy,
+                    proxy=options.proxy,
                     engine=seed_engine,
                 ) as browser:
                     self._browser = browser
@@ -314,12 +320,10 @@ class CrawlService:
                         allow_external_links=allow_external_links,
                         concurrency=concurrency,
                         wait_until=wait_until,
-                        change_tracking_modes=change_tracking_modes,
-                        expand_iframes=expand_iframes,
+                        options=options,
                         headers=headers,
                         respect_robots=respect_robots,
                         request_delay=request_delay,
-                        scrape_options=scrape_options,
                     ):
                         yield event
 
@@ -343,13 +347,10 @@ class CrawlService:
         allow_external_links: bool,
         concurrency: int,
         wait_until: WaitUntilType | None,
-        change_tracking_modes: list[str] | None = None,
-        expand_iframes: str = "same-origin",
-        engine: str | None = None,
+        options: ScrapeOptions,
         headers: dict[str, str] | None = None,
         respect_robots: bool = False,
         request_delay: float = 0.0,
-        scrape_options: dict[str, Any] | None = None,
     ) -> AsyncGenerator[CrawlEvent]:
         """Core crawl logic. Assumes _browser, _map_service, _scrape_service are set."""
         assert self._map_service is not None
@@ -502,15 +503,8 @@ class CrawlService:
                 # any robots.txt Crawl-delay) before hitting the origin again.
                 await rate_limiter.acquire(url_to_scrape)
 
-                result = await self._scrape_service.scrape(
-                    url_to_scrape,
-                    formats=scrape_formats,  # type: ignore[arg-type]
-                    change_tracking_modes=change_tracking_modes,
-                    expand_iframes=expand_iframes,  # type: ignore[arg-type]
-                    engine=engine,
-                    headers=scoped_headers,
-                    **(scrape_options or {}),
-                )
+                page_options = options.model_copy(update={"formats": scrape_formats, "headers": scoped_headers})
+                result = await self._scrape_service.scrape(url_to_scrape, page_options)
 
                 if result.success and result.data:
                     # Track change status

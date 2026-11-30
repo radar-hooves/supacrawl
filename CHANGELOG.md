@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **One scrape options object.** `ScrapeService.scrape(url, options)` takes a `ScrapeOptions` (`supacrawl.models`) built once per request and passed whole through the HTTP-first path, the browser attempt, every escalation rung, PDF and CAPTCHA paths. `engine`, `stealth`, `proxy` and `firefox_user_prefs` are request options, no longer `ScrapeService` constructor arguments; `run_batch_scrape(urls, options)` replaces its per-option arguments and `scrape_kwargs`; search takes the same `ScrapeOptions`, replacing its own.
+- A request field left unset takes the configured setting: `timeout`, `only_main_content`, `engine`, `stealth`, `escalate` and `proxy` fall through to the store and the environment on the CLI, MCP and REST, where a flag default (`--timeout 60000`) used to beat both.
+
 ### Removed
 
 - The `supacrawl agent` command and `AgentService` (untested, never requested since the first release; over MCP the calling model is the agent). Use `search`, `scrape` and `llm-extract`.
@@ -13,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- A caller's `timeout` now reaches a shared browser's page load; MCP and REST navigated with the browser's own.
+- An escalated attempt keeps the request's `proxy`; every rung after the first ran without it.
+- The HTTP-first fetch uses the configured `SUPACRAWL_PROXY` where the browser always did.
 - A page whose URL has non-ASCII characters (`ja.wikipedia.org/wiki/ウェブスクレイピング`) no longer fails the whole scrape when `images` is requested: the image-size probe sent the URL raw as its `Referer`, and an ASCII-only header refused it. It is percent-encoded now. Seen as the benchmark's Japanese and Arabic Wikipedia cases failing since 2026.11.2.
 - Crawl `include`/`exclude` patterns are regular expressions on every surface (CLI, REST, MCP), as the REST and MCP docs said; the code used shell globs, so the MCP tool's documented examples matched nothing. Glob patterns such as `*/docs/*` are no longer valid.
 - REST no longer drops documented fields: `/scrape` and `/batch/scrape` forward `mobile`, `httpFirst` and `expect`; `/crawl` forwards `scrapeOptions` and `ignoreQueryParameters`; `/search` forwards `scrapeOptions`. A per-request `location`, `allowSubdomains: true` and `sitemap: skip|only` are refused with 400 instead of ignored.

@@ -109,7 +109,8 @@ def search(
     """
     import json
 
-    from supacrawl.services.search import ScrapeOptions, SearchService
+    from supacrawl.models import ScrapeOptions
+    from supacrawl.services.search import SearchService
 
     # Expand "all" to individual source types
     source_list: list[str] = []
@@ -158,7 +159,7 @@ def search(
                 strategy_store=StrategyStore.default(),
                 telemetry=MetricsSink.default(),
             )
-            scrape_options = ScrapeOptions(formats=["markdown"], only_main_content=True)
+            scrape_options = ScrapeOptions()
 
         service = SearchService(
             scrape_service=scrape_service,

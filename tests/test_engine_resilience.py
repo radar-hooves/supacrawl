@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services import browser as browser_mod
 from supacrawl.services.browser import (
     BrowserManager,
@@ -126,10 +127,7 @@ class TestMissingEngineClassification:
         from supacrawl.models import QualityVerdict
 
         result = self._service()._build_failure_result(
-            url="https://x.test",
-            error=StealthNotAvailableError(),
-            wants_change_tracking=False,
-            previous_entry=None,
+            "https://x.test", ScrapeOptions(), None, error=StealthNotAvailableError()
         )
         assert result.success is False
         assert result.quality.verdict == QualityVerdict.INFRASTRUCTURE
@@ -140,10 +138,7 @@ class TestMissingEngineClassification:
         from supacrawl.models import QualityVerdict
 
         result = self._service()._build_failure_result(
-            url="https://x.test",
-            error=CamoufoxNotAvailableError(),
-            wants_change_tracking=False,
-            previous_entry=None,
+            "https://x.test", ScrapeOptions(), None, error=CamoufoxNotAvailableError()
         )
         assert result.quality.verdict == QualityVerdict.INFRASTRUCTURE
         assert "camoufox" in result.error.lower()

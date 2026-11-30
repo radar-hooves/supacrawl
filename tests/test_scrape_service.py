@@ -1,12 +1,11 @@
 """Tests for scrape service."""
 
-import inspect
 from typing import ClassVar
 
 import pytest
 
 from supacrawl.exceptions import ProviderError, ValidationError
-from supacrawl.models import ScrapeResult
+from supacrawl.models import ScrapeOptions, ScrapeResult
 from supacrawl.services.browser import PageContent, PageMetadata
 from supacrawl.services.scrape import ScrapeService
 
@@ -32,10 +31,8 @@ class TestScrapeServiceSignature:
 
     def test_scrape_accepts_per_request_proxy(self) -> None:
         """Regression for #112: the REST API passes ``proxy`` per request, so the
-        method must accept it (a non-autospec mock previously hid its absence)."""
-        params = inspect.signature(ScrapeService.scrape).parameters
-        assert "proxy" in params
-        assert params["proxy"].default is None
+        options must carry it (a non-autospec mock previously hid its absence)."""
+        assert ScrapeOptions(proxy="http://proxy.example:8080").proxy == "http://proxy.example:8080"
 
 
 class TestJsonFormatRefusal:
@@ -50,14 +47,14 @@ class TestJsonFormatRefusal:
         no BrowserManager is patched here because none should be constructed."""
         service = ScrapeService()
         with pytest.raises(ValidationError, match="json_schema or json_prompt"):
-            await service.scrape("https://example.com", formats=["json"])
+            await service.scrape("https://example.com", ScrapeOptions(formats=["json"]))
 
     @pytest.mark.asyncio
     async def test_an_invalid_schema_raises_before_any_fetch(self) -> None:
         """A schema the extractor would refuse is refused here, before a page is fetched."""
         service = ScrapeService()
         with pytest.raises(ValidationError, match="schema"):
-            await service.scrape("https://example.com", formats=["json"], json_schema={"type": "array"})
+            await service.scrape("https://example.com", ScrapeOptions(formats=["json"], json_schema={"type": "array"}))
 
     @pytest.mark.asyncio
     async def test_extract_json_strict_raises_when_llm_not_configured(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -124,9 +121,7 @@ class TestJsonFormatRefusal:
         with pytest.raises(ProviderError) as exc_info:
             await service.scrape(
                 "https://example.com",
-                formats=["json"],
-                json_prompt="extract the title",
-                http_first=False,
+                ScrapeOptions(formats=["json"], json_prompt="extract the title", http_first=False),
             )
 
         assert exc_info.value.context.get("provider") == "llm"
@@ -162,7 +157,7 @@ class TestScrapeService:
     async def test_scrape_returns_html_when_requested(self):
         """Test that scrape returns HTML when requested."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["html"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["html"]))
         assert result.success
         assert result.data is not None
         assert result.data.html is not None
@@ -171,7 +166,7 @@ class TestScrapeService:
     async def test_scrape_returns_raw_html_when_requested(self):
         """Test that scrape returns raw HTML when requested."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["rawHtml"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["rawHtml"]))
         assert result.success
         assert result.data is not None
         assert result.data.raw_html is not None
@@ -180,7 +175,7 @@ class TestScrapeService:
     async def test_scrape_returns_links_when_requested(self):
         """Test that scrape returns links when requested."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["links"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["links"]))
         assert result.success
         assert result.data is not None
         assert result.data.links is not None
@@ -190,7 +185,7 @@ class TestScrapeService:
     async def test_scrape_returns_multiple_formats(self):
         """Test that scrape can return multiple formats."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["markdown", "html", "links"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["markdown", "html", "links"]))
         assert result.success
         assert result.data is not None
         assert result.data.markdown is not None
@@ -214,8 +209,7 @@ class TestScrapeService:
         try:
             result = await service.scrape(
                 "https://example.com",
-                formats=["json"],
-                json_prompt="Extract the page title and domain name",
+                ScrapeOptions(formats=["json"], json_prompt="Extract the page title and domain name"),
             )
         except ProviderError as e:
             assert e.context.get("provider") == "llm"
@@ -239,11 +233,7 @@ class TestScrapeService:
         }
         service = ScrapeService()
         try:
-            result = await service.scrape(
-                "https://example.com",
-                formats=["json"],
-                json_schema=schema,
-            )
+            result = await service.scrape("https://example.com", ScrapeOptions(formats=["json"], json_schema=schema))
         except ProviderError as e:
             assert e.context.get("provider") == "llm"
             return
@@ -259,9 +249,7 @@ class TestScrapeService:
         service = ScrapeService()
         try:
             result = await service.scrape(
-                "https://example.com",
-                formats=["markdown", "json"],
-                json_prompt="Extract page info",
+                "https://example.com", ScrapeOptions(formats=["markdown", "json"], json_prompt="Extract page info")
             )
         except ProviderError as e:
             assert e.context.get("provider") == "llm"
@@ -275,7 +263,7 @@ class TestScrapeService:
     async def test_scrape_returns_images_when_requested(self):
         """Test that scrape returns images when requested."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["images"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["images"]))
         assert result.success
         assert result.data is not None
         assert result.data.images is not None
@@ -285,7 +273,7 @@ class TestScrapeService:
     async def test_scrape_returns_images_with_other_formats(self):
         """Test that scrape can return images alongside other formats."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["markdown", "images"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["markdown", "images"]))
         assert result.success
         assert result.data is not None
         assert result.data.markdown is not None
@@ -296,7 +284,7 @@ class TestScrapeService:
     async def test_scrape_returns_branding_when_requested(self):
         """Test that scrape returns branding information when requested."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["branding"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["branding"]))
         assert result.success
         assert result.data is not None
         assert result.data.branding is not None
@@ -307,7 +295,7 @@ class TestScrapeService:
     async def test_scrape_returns_summary_when_requested(self):
         """Test that scrape returns LLM-generated summary when requested."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["summary"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["summary"]))
         assert result.success
         assert result.data is not None
         # Summary may be None if Ollama is not running, but should not crash
@@ -319,7 +307,7 @@ class TestScrapeService:
     async def test_scrape_returns_summary_with_other_formats(self):
         """Test that scrape can return summary alongside other formats."""
         service = ScrapeService()
-        result = await service.scrape("https://example.com", formats=["markdown", "summary"])
+        result = await service.scrape("https://example.com", ScrapeOptions(formats=["markdown", "summary"]))
         assert result.success
         assert result.data is not None
         assert result.data.markdown is not None
@@ -400,17 +388,7 @@ class TestCaptchaSolvingInstallsNavigationGuard:
 
         with pytest.raises(RuntimeError, match="simulated navigation failure"):
             await service._scrape_with_captcha_solving(
-                "https://example.com/",
-                formats=["markdown"],
-                only_main_content=True,
-                wait_for=0,
-                timeout=5000,
-                screenshot_full_page=False,
-                actions=None,
-                json_schema=None,
-                json_prompt=None,
-                include_tags=None,
-                exclude_tags=None,
+                "https://example.com/", ScrapeOptions(timeout=5000, screenshot_full_page=False)
             )
 
         assert len(self._FakeBrowserManager.instances) == 1

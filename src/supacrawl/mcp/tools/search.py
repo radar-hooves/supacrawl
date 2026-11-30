@@ -138,7 +138,9 @@ async def supacrawl_search(
     formats: Annotated[
         list[Literal["markdown", "html"]] | None, Field(description="Output formats when scraping (markdown, html)")
     ] = None,
-    only_main_content: Annotated[bool, Field(description="Extract only main content when scraping")] = True,
+    only_main_content: Annotated[
+        bool | None, Field(description="Extract only main content when scraping (default: the configured setting, on)")
+    ] = None,
     include_metadata: Annotated[
         bool,
         Field(
@@ -313,15 +315,15 @@ async def supacrawl_search(
         if validated_sources is None:
             validated_sources = ["web"]
 
-        from supacrawl.services.search import ScrapeOptions, SourceType
+        from supacrawl.models import ScrapeOptions
+        from supacrawl.services.search import SourceType
 
         typed_sources: list[SourceType] = validated_sources  # type: ignore[assignment]
 
         scrape_options = None
         if scrape_results:
-            typed_formats: list[Literal["markdown", "html"]] = validated_formats or ["markdown"]  # type: ignore[assignment]
             scrape_options = ScrapeOptions(
-                formats=typed_formats,
+                formats=validated_formats or ["markdown"],
                 only_main_content=only_main_content,
             )
 

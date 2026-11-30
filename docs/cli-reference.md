@@ -40,9 +40,9 @@ supacrawl scrape URL [OPTIONS]
 - `-f, --format FORMAT` - Output formats: `markdown`, `html`, `rawHtml`, `links`, `images`, `screenshot`, `pdf`, `json`, `branding`, `structuredData`, `summary` (default: `markdown`, can specify multiple)
 - `--schema PATH` - Path to JSON schema file (for json format)
 - `-p, --prompt TEXT` - Extraction prompt (for json format)
-- `--only-main-content/--no-only-main-content` - Extract main content area only (default: true)
+- `--only-main-content/--no-only-main-content` - Extract main content area only (default: the `only_main_content` setting, true)
 - `--wait-for INT` - Additional wait time in milliseconds after page load (default: 0)
-- `--timeout INT` - Page load timeout in milliseconds (default: 60000)
+- `--timeout INT` - Page load timeout in milliseconds (default: the `timeout` setting, 60000)
 - `-o, --output PATH` - Output file path (default: stdout). Use `.md`, `.json`, `.html`, `.png`, or `.pdf`
 - `--full-page/--no-full-page` - Capture full scrollable page for screenshots (default: true)
 - `-a, --actions PATH` - Path to JSON file containing page actions

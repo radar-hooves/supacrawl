@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import PageContent, PageMetadata
 from supacrawl.services.http_fetch import HttpFetchResult
 from supacrawl.services.scrape import ScrapeService
@@ -113,28 +114,8 @@ class TestHttpFirstExpectEscalation:
             return fetched
 
         monkeypatch.setattr("supacrawl.services.scrape.fetch_static", fake_fetch)
-        return await ScrapeService()._try_http_first(
-            url="https://shop.example",
-            formats=["markdown"],
-            timeout=30000,
-            only_main_content=True,
-            include_tags=None,
-            exclude_tags=None,
-            content_mode=0.5,
-            query=None,
-            expand_iframes="same-origin",
-            headers=None,
-            proxy=None,
-            json_schema=None,
-            json_prompt=None,
-            wants_change_tracking=False,
-            previous_entry=None,
-            change_tracking_modes=None,
-            max_age=0,
-            cache_variant=None,
-            expect=expect,
-            parse_pdf=None,
-        )
+        options = ScrapeOptions(timeout=30000, expect=expect, parse_pdf=None)
+        return await ScrapeService()._try_http_first("https://shop.example", options, None)
 
     async def test_met_expectation_served(self, monkeypatch: pytest.MonkeyPatch) -> None:
         result = await self._run(monkeypatch, _fetched(PRICE_HTML), ".price")
@@ -152,7 +133,9 @@ class TestBrowserPathExpectGate:
 
     async def test_browser_path_serves_when_expectation_met(self) -> None:
         service = ScrapeService(browser=_mock_browser(PRICE_HTML))
-        result = await service.scrape("https://x.example", formats=["markdown"], http_first=False, expect=".price")
+        result = await service.scrape(
+            "https://x.example", ScrapeOptions(formats=["markdown"], http_first=False, expect=".price")
+        )
         assert result.success
         assert result.data is not None
         assert result.data.markdown and "Widget" in result.data.markdown
@@ -166,7 +149,9 @@ class TestBrowserPathExpectGate:
             lambda engine: " To enable patchright: pip install supacrawl[stealth]; then: patchright install chromium.",
         )
         service = ScrapeService(browser=_mock_browser(PRICE_HTML))
-        result = await service.scrape("https://x.example", formats=["markdown"], http_first=False, expect=".absent-xyz")
+        result = await service.scrape(
+            "https://x.example", ScrapeOptions(formats=["markdown"], http_first=False, expect=".absent-xyz")
+        )
         assert result.success is False
         assert result.error is not None
         assert "Expected content not found" in result.error
@@ -190,7 +175,9 @@ class TestBrowserPathExpectGate:
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: False)
 
         service = ScrapeService(browser=_mock_browser(PRICE_HTML))
-        result = await service.scrape("https://x.example", formats=["markdown"], http_first=False, expect=".absent-xyz")
+        result = await service.scrape(
+            "https://x.example", ScrapeOptions(formats=["markdown"], http_first=False, expect=".absent-xyz")
+        )
         assert result.success is False
         assert result.error is not None
         assert "patchright install chromium" in result.error

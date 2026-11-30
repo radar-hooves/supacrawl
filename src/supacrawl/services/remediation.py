@@ -18,7 +18,7 @@ _ERROR_HINTS: list[tuple[tuple[str, ...], str]] = [
     (
         ("timeout", "timed out"),
         "The page did not finish loading in time. Retry with a higher timeout "
-        "(e.g. timeout=60000) or a larger wait_for to allow slow or JS-rendered content.",
+        "(e.g. timeout=120000) or a larger wait_for to allow slow or JS-rendered content.",
     ),
     (
         (

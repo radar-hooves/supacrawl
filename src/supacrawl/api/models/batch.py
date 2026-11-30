@@ -28,9 +28,9 @@ class BatchScrapeRequest(BaseModel):
 
     urls: list[str]
     formats: list[str] | None = None
-    only_main_content: bool = True
-    wait_for: int = 0
-    timeout: int = 60000
+    only_main_content: bool | None = None
+    wait_for: int | None = None
+    timeout: int | None = None
     include_tags: list[str] | None = None
     exclude_tags: list[str] | None = None
     mobile: bool | None = None
@@ -42,7 +42,7 @@ class BatchScrapeRequest(BaseModel):
     store_in_cache: bool | None = Field(None, alias="storeInCache")
     content_mode: float | None = Field(None, ge=0.0, le=1.0)
     query: str | None = None
-    http_first: bool = True
+    http_first: bool | None = None
     expect: str | None = None
 
     @field_validator("location")

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from supacrawl.models import QueryFilter, ScrapeData, ScrapeMetadata, ScrapeResult
+from supacrawl.models import QueryFilter, ScrapeData, ScrapeMetadata, ScrapeOptions, ScrapeResult
 from supacrawl.services.content_filter import QUERY_OUTCOME, available_extras
 from supacrawl.services.converter import MarkdownConverter
 from supacrawl.services.scrape import ScrapeService
@@ -97,12 +97,7 @@ RICH = "<html><body><p>" + " ".join(f"word{i}" for i in range(300)) + "</p></bod
 def _recover(main_markdown: str, outcome: QueryFilter):
     QUERY_OUTCOME.set(outcome)
     recovered = ScrapeService()._recover_thin_main_content(
-        html=RICH,
-        main_markdown=main_markdown,
-        url="https://example.com",
-        exclude_tags=None,
-        content_mode=0.5,
-        query="bananas",
+        RICH, main_markdown, "https://example.com", ScrapeOptions(query="bananas")
     )
     return recovered, QUERY_OUTCOME.get()
 
@@ -123,8 +118,6 @@ def test_thin_recovery_keeping_main_keeps_its_outcome():
         QUERY_OUTCOME.set(QueryFilter(applied=False, reason="only_main_content_false")),
         "tiny",
     )[1]  # type: ignore[method-assign]
-    kept = svc._recover_thin_main_content(
-        html=RICH, main_markdown=short, url="https://example.com", exclude_tags=None, content_mode=0.5, query="bananas"
-    )
+    kept = svc._recover_thin_main_content(RICH, short, "https://example.com", ScrapeOptions(query="bananas"))
     assert kept == short
     assert QUERY_OUTCOME.get() == flat

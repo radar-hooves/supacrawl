@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.browser import (
     BrowserManager,
     BrowserUnavailableError,
@@ -431,13 +432,13 @@ async def test_a_scrape_through_a_shared_engine_recovers_after_the_engine_dies()
         async with BrowserManager(headless=True) as shared:
             service = ScrapeService(browser=shared)
 
-            first = await service.scrape(url, http_first=False)
+            first = await service.scrape(url, ScrapeOptions(http_first=False))
             assert first.success is True
 
             await shared._browser.close()  # type: ignore[union-attr]
             assert shared.is_alive is False
 
-            second = await service.scrape(url, http_first=False)
+            second = await service.scrape(url, ScrapeOptions(http_first=False))
 
             assert second.success is True, f"scrape did not recover: {second.error}"
             assert second.data is not None

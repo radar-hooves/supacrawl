@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from supacrawl.link_index import extract_page_links, is_link_index
-from supacrawl.models import QualityVerdict
+from supacrawl.models import QualityVerdict, ScrapeOptions
 from supacrawl.quality import assess_quality
 
 FIXTURES = Path(__file__).parent / "fixtures" / "link_index"
@@ -121,7 +121,7 @@ async def test_scrape_serves_a_listing_with_link_details(
         return HttpFetchResult(url=url, html=_html(name), status_code=200, content_type="text/html", headers={})
 
     monkeypatch.setattr("supacrawl.services.scrape.fetch_static", fake_fetch)
-    result = await ScrapeService().scrape(url, formats=["markdown", "linkDetails"], max_age=0)
+    result = await ScrapeService().scrape(url, ScrapeOptions(formats=["markdown", "linkDetails"], max_age=0))
     assert result.success
     assert result.quality is not None and result.quality.verdict is QualityVerdict.OK
     assert result.data is not None and result.data.link_details is not None

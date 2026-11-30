@@ -7,7 +7,7 @@ import click
 
 from supacrawl.cli._common import app, parse_header_string, parse_headers_env
 from supacrawl.exceptions import SupacrawlError
-from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
+from supacrawl.models import DEFAULT_MOBILE_DEVICE, SCRAPE_DEFAULTS, QualityVerdict, ScrapeOptions
 
 
 @app.command("scrape", help="Scrape a single URL to markdown.")
@@ -54,23 +54,21 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 )
 @click.option(
     "--only-main-content/--no-only-main-content",
-    default=True,
-    show_default=True,
-    help="Extract main content area only",
+    default=None,
+    help="Extract main content area only  [default: the configured setting, on]",
 )
 @click.option(
     "--wait-for",
     type=int,
-    default=0,
+    default=SCRAPE_DEFAULTS["wait_for"],
     show_default=True,
     help="Additional wait time in ms after page load",
 )
 @click.option(
     "--timeout",
     type=int,
-    default=60000,
-    show_default=True,
-    help="Page load timeout in ms",
+    default=None,
+    help="Page load timeout in ms  [default: the configured timeout]",
 )
 @click.option(
     "--output",
@@ -81,8 +79,8 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 )
 @click.option(
     "--full-page/--no-full-page",
-    default=True,
-    show_default=True,
+    default=SCRAPE_DEFAULTS["screenshot_full_page"],
+    show_default=SCRAPE_DEFAULTS["screenshot_full_page"],
     help="Capture full scrollable page for screenshots",
 )
 @click.option(
@@ -123,7 +121,7 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 @click.option(
     "--max-age",
     type=int,
-    default=0,
+    default=SCRAPE_DEFAULTS["max_age"],
     show_default=True,
     help="Cache freshness in seconds (0=no cache). Returns cached content if fresh.",
 )
@@ -135,7 +133,7 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 )
 @click.option(
     "--stealth/--no-stealth",
-    default=False,
+    default=None,
     help="Enhanced stealth mode via Patchright (requires: pip install supacrawl[stealth]). Note: Basic anti-bot evasion is always active.",
 )
 @click.option(
@@ -170,7 +168,7 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 @click.option(
     "--expand-iframes",
     type=click.Choice(["none", "same-origin", "all"], case_sensitive=False),
-    default="same-origin",
+    default=SCRAPE_DEFAULTS["expand_iframes"],
     show_default=True,
     help="Iframe expansion mode. none=strip all, same-origin=expand same-origin inline, all=expand all non-blocked.",
 )
@@ -206,14 +204,14 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 @click.option(
     "--parse-pdf",
     type=click.Choice(["fast", "auto", "ocr", "off"], case_sensitive=False),
-    default="auto",
+    default=SCRAPE_DEFAULTS["parse_pdf"],
     show_default=True,
     help="PDF parsing mode. auto=detect .pdf URLs and extract text (OCR fallback if available), fast=text only, ocr=force OCR, off=disable.",
 )
 @click.option(
     "--content-mode",
     type=click.FloatRange(0.0, 1.0),
-    default=0.5,
+    default=SCRAPE_DEFAULTS["content_mode"],
     show_default=True,
     help=(
         "Content extraction precision/recall dial [0.0–1.0]. "
@@ -235,8 +233,8 @@ from supacrawl.models import DEFAULT_MOBILE_DEVICE, QualityVerdict
 )
 @click.option(
     "--http-first/--no-http-first",
-    default=True,
-    show_default=True,
+    default=SCRAPE_DEFAULTS["http_first"],
+    show_default=SCRAPE_DEFAULTS["http_first"],
     help=(
         "Try a cheap HTTP GET before launching a browser, escalating to the "
         "browser only when JavaScript or a bot challenge is detected. "
@@ -260,9 +258,9 @@ def scrape_url(
     formats: tuple[str, ...],
     schema: Path | None,
     prompt: str | None,
-    only_main_content: bool,
+    only_main_content: bool | None,
     wait_for: int,
-    timeout: int,
+    timeout: int | None,
     output: Path | None,
     full_page: bool,
     actions: Path | None,
@@ -273,7 +271,7 @@ def scrape_url(
     timezone: str | None,
     max_age: int,
     cache_dir: Path | None,
-    stealth: bool,
+    stealth: bool | None,
     engine: str | None,
     proxy: str | None,
     solve_captcha: bool,
@@ -457,19 +455,8 @@ def scrape_url(
             resolved_headers[name] = value
 
     async def run() -> Any:
-        service = ScrapeService(
-            locale_config=locale_config,
-            cache_dir=resolved_cache_dir,
-            stealth=stealth,
-            proxy=proxy,
-            solve_captcha=solve_captcha,
-            engine=engine,
-            strategy_store=StrategyStore.default(),
-            telemetry=MetricsSink.default(),
-        )
-        result = await service.scrape(
-            url=url,
-            formats=formats_list,  # type: ignore[arg-type]
+        options = ScrapeOptions(
+            formats=formats_list,
             only_main_content=only_main_content,
             wait_for=wait_for,
             timeout=timeout,
@@ -477,21 +464,31 @@ def scrape_url(
             actions=parsed_actions,
             json_schema=parsed_schema,
             json_prompt=prompt,
-            include_tags=list(include_tags) if include_tags else None,
-            exclude_tags=list(exclude_tags) if exclude_tags else None,
+            include_tags=list(include_tags) or None,
+            exclude_tags=list(exclude_tags) or None,
             max_age=max_age,
-            wait_until=wait_until,  # type: ignore[arg-type]
-            change_tracking_modes=list(change_tracking_modes) if change_tracking_modes else None,
-            expand_iframes=expand_iframes,  # type: ignore[arg-type]
+            wait_until=wait_until,
+            change_tracking_modes=list(change_tracking_modes) or None,
+            expand_iframes=expand_iframes,
             device=resolved_device,
-            parse_pdf=parse_pdf if parse_pdf != "off" else None,  # type: ignore[arg-type]
+            parse_pdf=None if parse_pdf == "off" else parse_pdf,
+            engine=engine,
+            stealth=stealth,
+            proxy=proxy,
             headers=resolved_headers,
             content_mode=content_mode,
             query=query,
             http_first=http_first,
             expect=expect,
         )
-        return result
+        service = ScrapeService(
+            locale_config=locale_config,
+            cache_dir=resolved_cache_dir,
+            solve_captcha=solve_captcha,
+            strategy_store=StrategyStore.default(),
+            telemetry=MetricsSink.default(),
+        )
+        return await service.scrape(url, options)
 
     # Top-level guard: the service returns clean failure results rather than
     # raising, but a browser launch error or an interrupt must still exit with a
