@@ -51,9 +51,16 @@ FORBIDDEN_IN_A_GAP_MESSAGE = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _monkeypatch(monkeypatch):
+    global _MONKEYPATCH
+    _MONKEYPATCH = monkeypatch
+
+
 def _server(credential_name: str) -> SupacrawlServer:
     """A server whose only non-default setting is the SearXNG credential name."""
-    return SupacrawlServer(settings=SupacrawlSettings(SEARXNG_PORTCULLIS_CREDENTIAL=credential_name))
+    _MONKEYPATCH.setenv("SEARXNG_PORTCULLIS_CREDENTIAL", credential_name)
+    return SupacrawlServer(settings=SupacrawlSettings())
 
 
 class TestUnsetCredentialChangesNothing:

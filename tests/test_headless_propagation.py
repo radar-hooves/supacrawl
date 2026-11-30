@@ -144,22 +144,3 @@ class TestCrawlServiceHeadlessParameter:
         assert "headless" in sig.parameters
         # Default should be None
         assert sig.parameters["headless"].default is None
-
-
-@pytest.mark.mcp
-class TestMCPSettingsHeadless:
-    """Test MCP settings default headless to True."""
-
-    def test_mcp_settings_default_headless_true(self):
-        """MCP settings should default headless to True."""
-        from supacrawl.mcp.config import SupacrawlSettings
-
-        settings = SupacrawlSettings()
-        assert settings.headless is True
-
-    def test_mcp_settings_headless_overridable(self):
-        """MCP settings headless should be overridable."""
-        from supacrawl.mcp.config import SupacrawlSettings
-
-        settings = SupacrawlSettings(headless=False)
-        assert settings.headless is False

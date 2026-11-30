@@ -8,7 +8,6 @@ this is the terminal-native view of the same surface.
 """
 
 import json
-import os
 
 import click
 from pydantic import ValidationError
@@ -19,6 +18,7 @@ from supacrawl.config import (
     SupacrawlSecrets,
     config_path,
     config_schema,
+    get_settings,
     load_config,
     set_config_value,
     stored_config,
@@ -134,7 +134,7 @@ def config_secrets() -> None:
     # reads "searxng_username: -" and goes looking for a missing env var that is
     # missing on purpose. The catalogue NAME is reported, never a value — it is
     # an identifier, not a credential, which is why it is not in the list above.
-    brokered = os.environ.get("SEARXNG_PORTCULLIS_CREDENTIAL")
+    brokered = get_settings().searxng_portcullis_credential
     if brokered:
         click.echo(
             f"\nsearxng_portcullis_credential: {brokered}\n"

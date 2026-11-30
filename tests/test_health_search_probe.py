@@ -18,10 +18,10 @@ import pytest
 
 from supacrawl.mcp.tools import health as health_module
 from supacrawl.mcp.tools.health import _SEARCH_PROBE_MIN_RESULTS, _run_search_health_probe, supacrawl_health
+from tests.helpers import patch_health_settings
 
 pytestmark = pytest.mark.mcp
 
-_SETTINGS_PATH = "supacrawl.mcp.tools.health.settings"
 
 # A count that clears the floor, so "healthy" fixtures don't hard-code a number
 # that a future floor change would silently invalidate.
@@ -161,7 +161,7 @@ class TestSupacrawlHealthLiveProbeIntegration:
         svc = _make_search_service(success=True, data=[])
         client = self._api_client(svc)
 
-        with patch(_SETTINGS_PATH, **_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
+        with patch_health_settings(**_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
             result = await supacrawl_health(client)
 
         svc.search.assert_awaited_once()
@@ -175,7 +175,7 @@ class TestSupacrawlHealthLiveProbeIntegration:
         svc = _make_search_service(success=True, data=[MagicMock() for _ in range(_ABOVE_FLOOR)])
         client = self._api_client(svc)
 
-        with patch(_SETTINGS_PATH, **_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
+        with patch_health_settings(**_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
             result = await supacrawl_health(client)
 
         assert result["status"] == "healthy"
@@ -188,7 +188,7 @@ class TestSupacrawlHealthLiveProbeIntegration:
         svc = _make_search_service(success=True, data=[MagicMock()])
         client = self._api_client(svc)
 
-        with patch(_SETTINGS_PATH, **_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
+        with patch_health_settings(**_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
             result = await supacrawl_health(client)
 
         assert result["status"] == "degraded"
@@ -201,7 +201,7 @@ class TestSupacrawlHealthLiveProbeIntegration:
         svc = _make_search_service(success=True, data=[])
         client = self._api_client(svc)
 
-        with patch(_SETTINGS_PATH, **_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
+        with patch_health_settings(**_settings_kwargs()), patch.dict("os.environ", {"BRAVE_API_KEY": "k"}):
             result = await supacrawl_health(client, verify_search=False)
 
         svc.search.assert_not_awaited()

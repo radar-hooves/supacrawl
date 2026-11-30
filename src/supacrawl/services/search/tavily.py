@@ -1,10 +1,10 @@
 """Tavily Search provider implementation."""
 
 import logging
-import os
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ProviderError
 from supacrawl.models import SearchFilters, SearchResultItem, SearchSourceType
 from supacrawl.utils import log_with_correlation
@@ -22,7 +22,7 @@ class TavilyProvider:
     API_BASE = "https://api.tavily.com"
 
     def __init__(self, api_key: str | None = None) -> None:
-        self._api_key = api_key or os.getenv("TAVILY_API_KEY")
+        self._api_key = api_key or get_settings().tavily_api_key
         self._http_client: httpx.AsyncClient | None = None
 
     @property

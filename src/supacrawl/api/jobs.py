@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
@@ -12,10 +11,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from supacrawl.config import get_settings
+
 logger = logging.getLogger(__name__)
 
-DEFAULT_MAX_JOBS = 3
-DEFAULT_JOB_TTL = 86_400  # 24 hours in seconds
 DEFAULT_PAGE_SIZE = 10
 
 
@@ -59,8 +58,9 @@ class JobStore:
     def __init__(self) -> None:
         self._jobs: dict[str, Job] = {}
         self._tasks: dict[str, asyncio.Task[Any]] = {}
-        self._max_jobs = int(os.environ.get("SUPACRAWL_API_MAX_JOBS", DEFAULT_MAX_JOBS))
-        self._ttl = int(os.environ.get("SUPACRAWL_API_JOB_TTL", DEFAULT_JOB_TTL))
+        settings = get_settings()
+        self._max_jobs = settings.api_max_jobs
+        self._ttl = settings.api_job_ttl
 
     def _active_count(self) -> int:
         """Count jobs that are still in progress."""

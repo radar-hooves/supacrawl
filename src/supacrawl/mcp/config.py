@@ -1,7 +1,8 @@
 """
 Configuration for Supacrawl MCP server.
 
-Uses Pydantic Settings for type-safe environment variable loading.
+The MCP transport and deployment fields only; the scrape, search, LLM and guard
+settings are ``supacrawl.config.Settings``, which the services and health share.
 
 Security notes:
 - ``SUPACRAWL_MCP_AUTH_TOKEN``: when set, the HTTP transport requires a bearer
@@ -11,8 +12,7 @@ Security notes:
 """
 
 from functools import lru_cache
-from pathlib import Path
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from dotenv import load_dotenv
 from mcp_common.config import BaseMCPSettings
@@ -49,110 +49,6 @@ class SupacrawlSettings(BaseMCPSettings):
     # Logging
     log_level: str = Field(default="INFO", description="Logging level")
 
-    # Browser settings
-    timeout: int = Field(default=60000, ge=1000, le=300000, description="Page load timeout (ms)")
-    headless: bool = Field(default=True, description="Run browser in headless mode")
-    user_agent: str | None = Field(default=None, description="Custom user agent string")
-    wait_until: str = Field(
-        default="domcontentloaded",
-        description="Page wait condition: domcontentloaded, load, or networkidle",
-    )
-
-    # Anti-bot protection
-    engine: Literal["playwright", "patchright", "camoufox"] | None = Field(
-        default=None,
-        description=(
-            "Browser engine to use. Options: playwright (default), patchright (stealth), "
-            "camoufox (Akamai/Cloudflare bypass). When not set, falls back to patchright "
-            "if stealth=True, else playwright. Per-request engine overrides this."
-        ),
-    )
-    stealth: bool = Field(
-        default=False,
-        description="Enable enhanced stealth mode via Patchright (requires: pip install supacrawl[stealth])",
-    )
-    proxy: str | None = Field(
-        default=None,
-        description="Proxy URL (e.g., http://user:pass@host:port, socks5://host:port)",
-    )
-
-    # Locale settings (matches upstream supacrawl)
-    locale: str = Field(
-        default="en-US",
-        description="Browser locale (e.g., en-AU, de-DE). Maps to Accept-Language header.",
-    )
-    timezone: str = Field(
-        default="UTC",
-        description="Browser timezone (e.g., Australia/Sydney, Europe/Berlin).",
-    )
-
-    # Caching
-    cache_dir: str | None = Field(
-        default=None,
-        description="Cache directory for scraped content. Enables max_age caching when set.",
-    )
-
-    # CAPTCHA solving
-    solve_captcha: bool = Field(
-        default=False,
-        description="Enable CAPTCHA solving via 2Captcha (requires: pip install supacrawl[captcha])",
-    )
-    # Note: Uses CAPTCHA_API_KEY and CAPTCHA_TIMEOUT (no prefix) to match upstream supacrawl
-    captcha_api_key: str | None = Field(
-        default=None,
-        alias="CAPTCHA_API_KEY",
-        description="2Captcha API key for CAPTCHA solving. WARNING: Each solve costs ~$0.002-0.003",
-    )
-    captcha_timeout: int = Field(
-        default=120,
-        ge=30,
-        le=600,
-        alias="CAPTCHA_TIMEOUT",
-        description="CAPTCHA solving timeout in seconds (default: 120)",
-    )
-
-    # Search settings (LLM config is read directly from env by supacrawl)
-    search_provider: Literal["duckduckgo", "brave"] = Field(
-        default="brave",
-        description=(
-            "Legacy single search provider. Use SUPACRAWL_SEARCH_PROVIDERS for multi-provider fallback chains instead."
-        ),
-    )
-    search_providers: str | None = Field(
-        default=None,
-        description=(
-            "Comma-separated ordered list of search providers. "
-            "Supacrawl tries each in order, falling back on failure. "
-            "Supported: brave, tavily, serper, serpapi, exa, duckduckgo. "
-            "Example: 'brave,tavily,serper,duckduckgo'"
-        ),
-    )
-    search_rate_limit: float | None = Field(
-        default=None,
-        ge=0.1,
-        le=100.0,
-        description=(
-            "Search requests per second. Overrides provider default "
-            "(Brave: 10/s, DuckDuckGo: 1/s). Set to throttle API usage."
-        ),
-    )
-
-    # The catalogue name of the SearXNG HTTP Basic credential to vend from the
-    # Portcullis broker at server startup. Empty (the default) changes nothing:
-    # the provider resolves its credential exactly as it always has, from
-    # SEARXNG_USERNAME / SEARXNG_PASSWORD or any userinfo left in SEARXNG_URL.
-    # Set it and the pair is fetched in-process instead, so the credential never
-    # has to exist as an environment variable, a rendered config value, or a
-    # file on the host running the server.
-    searxng_portcullis_credential: str = Field(
-        default="",
-        alias="SEARXNG_PORTCULLIS_CREDENTIAL",
-        description=(
-            "Portcullis catalogue credential name carrying the SearXNG HTTP Basic "
-            "username/password pair. Empty means no vend."
-        ),
-    )
-
     # ``package.module:callable``, a ``str -> str`` text filter every tool result
     # passes through. Unset changes nothing; unusable stops the server at start.
     output_filter: str | None = Field(
@@ -180,16 +76,6 @@ class SupacrawlSettings(BaseMCPSettings):
             raise ValueError(f"Invalid log level: {v}. Must be one of {valid_levels}")
         return upper
 
-    @field_validator("wait_until")
-    @classmethod
-    def validate_wait_until(cls, v: str) -> str:
-        """Ensure wait_until is valid."""
-        valid_values = {"domcontentloaded", "load", "networkidle"}
-        lower = v.lower()
-        if lower not in valid_values:
-            raise ValueError(f"Invalid wait_until: {v}. Must be one of {valid_values}")
-        return lower
-
     @field_validator("mcp_auth_token", mode="before")
     @classmethod
     def _reject_empty_token(cls, v: str | None) -> str | None:
@@ -197,12 +83,6 @@ class SupacrawlSettings(BaseMCPSettings):
         if v is not None and not v.strip():
             return None
         return v
-
-    def get_cache_path(self) -> Path | None:
-        """Get cache directory as Path, expanding ~ if present."""
-        if self.cache_dir:
-            return Path(self.cache_dir).expanduser()
-        return None
 
 
 @lru_cache

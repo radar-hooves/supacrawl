@@ -23,13 +23,14 @@ import base64
 import contextlib
 import hashlib
 import logging
-import os
 import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 from urllib.parse import urlparse
+
+from supacrawl.config import get_settings
 
 if TYPE_CHECKING:
     from supacrawl.services.strategy_memory import StrategyChoice, StrategyStore
@@ -152,7 +153,7 @@ def _captcha_fail_fast() -> bool:
     caller who believes a CAPTCHA-classified page would in fact yield to a
     stronger engine can turn the short-circuit off and see the full ladder run.
     """
-    return os.environ.get("SUPACRAWL_CAPTCHA_FAIL_FAST", "1").strip().lower() not in ("0", "false", "no")
+    return get_settings().captcha_fail_fast
 
 
 # Maximum number of *extra* attempts beyond the first (the escalation budget).
@@ -411,9 +412,7 @@ def _captcha_hint() -> str:
     Returns a structured hint for both humans and LLM consumers.
     """
     if _is_captcha_available():
-        import os
-
-        if os.environ.get("CAPTCHA_API_KEY"):
+        if get_settings().captcha_api_key:
             return (
                 " [HINT: CAPTCHA detected. Use --solve-captcha flag to auto-solve. "
                 "WARNING: Each solve costs ~$0.002-0.003]"

@@ -112,14 +112,13 @@ async def create_supacrawl_services(
     """
     from pathlib import Path
 
-    from supacrawl.config import SupacrawlSecrets, load_config
+    from supacrawl.config import get_settings
     from supacrawl.models import LocaleConfig
 
-    config = load_config()
-    secrets = SupacrawlSecrets.from_env()
+    settings = get_settings()
 
     # Get locale config from settings
-    locale_config = LocaleConfig(language=config.locale, timezone=config.timezone)
+    locale_config = LocaleConfig(language=settings.locale, timezone=settings.timezone)
 
     from supacrawl.services import (
         BrowserManager,
@@ -131,13 +130,13 @@ async def create_supacrawl_services(
 
     # Create shared browser manager with config
     browser_manager = BrowserManager(
-        headless=config.headless,
-        timeout_ms=config.timeout,
-        user_agent=config.user_agent,
+        headless=settings.headless,
+        timeout_ms=settings.timeout,
+        user_agent=settings.user_agent,
         locale_config=locale_config,
-        stealth=config.stealth,
-        proxy=secrets.proxy,
-        engine=config.engine,
+        stealth=settings.stealth,
+        proxy=settings.proxy,
+        engine=settings.engine,
     )
 
     # Browser startup is deliberately lazy (#143): the engine is launched on the
@@ -149,18 +148,18 @@ async def create_supacrawl_services(
 
     # Log enabled features
     features = []
-    if config.engine:
-        features.append(f"engine:{config.engine}")
-    if config.stealth:
+    if settings.engine:
+        features.append(f"engine:{settings.engine}")
+    if settings.stealth:
         features.append("stealth")
-    if secrets.proxy:
+    if settings.proxy:
         features.append("proxy")
-    if config.cache_dir:
+    if settings.cache_dir:
         features.append("caching")
-    if config.solve_captcha:
+    if settings.solve_captcha:
         features.append("captcha-solving")
-    if config.locale != "en-US" or config.timezone != "UTC":
-        features.append(f"locale:{config.locale}/{config.timezone}")
+    if settings.locale != "en-US" or settings.timezone != "UTC":
+        features.append(f"locale:{settings.locale}/{settings.timezone}")
     if features:
         logger.info(f"Enabled features: {', '.join(features)}")
 
@@ -175,17 +174,17 @@ async def create_supacrawl_services(
     from supacrawl.telemetry import MetricsSink
 
     telemetry = MetricsSink.default()
-    cache_dir = Path(config.cache_dir).expanduser() if config.cache_dir else None
+    cache_dir = Path(settings.cache_dir).expanduser() if settings.cache_dir else None
 
     scrape_service = ScrapeService(
         browser=browser_manager,
         locale_config=locale_config,
         cache_dir=cache_dir,
-        stealth=config.stealth,
-        proxy=secrets.proxy,
-        solve_captcha=config.solve_captcha,
-        headless=config.headless,
-        engine=config.engine,
+        stealth=settings.stealth,
+        proxy=settings.proxy,
+        solve_captcha=settings.solve_captcha,
+        headless=settings.headless,
+        engine=settings.engine,
         strategy_store=StrategyStore.default(),
         telemetry=telemetry,
     )
@@ -200,12 +199,12 @@ async def create_supacrawl_services(
     # Prefer multi-provider chain (search_providers) over legacy single provider
     search_service = SearchService(
         scrape_service=scrape_service,
-        providers=config.search_providers,
-        provider=config.search_provider if not config.search_providers else None,
-        brave_api_key=secrets.brave_api_key,
+        providers=settings.search_providers,
+        provider=settings.search_provider if not settings.search_providers else None,
+        brave_api_key=settings.brave_api_key,
         searxng_username=searxng_username,
         searxng_password=searxng_password,
-        rate_limit=config.search_rate_limit,
+        rate_limit=settings.search_rate_limit,
         locale_config=locale_config,
         telemetry=telemetry,
     )

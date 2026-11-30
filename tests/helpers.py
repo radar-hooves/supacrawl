@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass, field
 from typing import Any
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -92,4 +93,14 @@ def make_case_result(
             markdown_chars=markdown_chars,
             markdown_words=markdown_words,
         ),
+    )
+
+
+def patch_health_settings(**overrides: Any):
+    """Patch the settings health reads, keeping the live environment and overriding only ``overrides``."""
+    from supacrawl.config import get_settings
+
+    return patch(
+        "supacrawl.mcp.tools.health.get_settings",
+        side_effect=lambda: get_settings().model_copy(update=overrides),
     )

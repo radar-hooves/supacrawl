@@ -33,11 +33,12 @@ ENVIRONMENT VARIABLES:
 
 import asyncio
 import logging
-import os
 import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, Any
+
+from supacrawl.config import get_settings
 
 if TYPE_CHECKING:
     from playwright.async_api import Page
@@ -102,15 +103,12 @@ def _is_captcha_available() -> bool:
 
 def _get_api_key() -> str | None:
     """Get CAPTCHA API key from environment."""
-    return os.environ.get("CAPTCHA_API_KEY")
+    return get_settings().captcha_api_key
 
 
 def _get_timeout() -> int:
     """Get CAPTCHA solving timeout from environment."""
-    try:
-        return int(os.environ.get("CAPTCHA_TIMEOUT", "120"))
-    except ValueError:
-        return 120
+    return get_settings().captcha_timeout
 
 
 class CaptchaSolver:

@@ -436,9 +436,9 @@ def scrape_url(
     needs_cache = max_age > 0 or "changeTracking" in formats_list
     resolved_cache_dir = cache_dir if needs_cache else None
     if needs_cache and not resolved_cache_dir:
-        from supacrawl.cache import CacheManager
+        from supacrawl.cache import default_cache_dir
 
-        resolved_cache_dir = CacheManager.DEFAULT_CACHE_DIR
+        resolved_cache_dir = default_cache_dir()
 
     # Print cost warning for CAPTCHA solving
     if solve_captcha:

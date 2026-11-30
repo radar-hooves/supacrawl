@@ -73,7 +73,6 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
-import os
 import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -81,6 +80,7 @@ from urllib.parse import urljoin, urlparse, urlunparse
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ValidationError
 
 type IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -125,9 +125,6 @@ _IPV6_SPECIAL = frozenset({ipaddress.IPv6Address("::"), ipaddress.IPv6Address(":
 
 _ALLOWED_SCHEMES = {"http", "https"}
 
-_STRICT_ENV = "SUPACRAWL_BLOCK_PRIVATE_NETWORKS"
-_SCRIPTS_ENV = "SUPACRAWL_BLOCK_PAGE_SCRIPTS"
-
 
 class BlockedAddressError(ValidationError):
     """The URL's host, or an address it resolves to, is in a refused range."""
@@ -154,7 +151,7 @@ def _strict_mode() -> bool:
     Returns:
         True when ``SUPACRAWL_BLOCK_PRIVATE_NETWORKS`` is set to a truthy value.
     """
-    return os.environ.get(_STRICT_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+    return get_settings().block_private_networks
 
 
 def strict_mode() -> bool:
@@ -169,7 +166,7 @@ def block_page_scripts() -> bool:
     originate requests of its own, so it cannot use DNS rebinding to read an
     internal origin it was served from.
     """
-    return os.environ.get(_SCRIPTS_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
+    return get_settings().block_page_scripts
 
 
 def _blocked_networks(strict: bool | None = None) -> tuple[IPNetwork, ...]:

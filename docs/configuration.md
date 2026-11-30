@@ -29,9 +29,9 @@ supacrawl config path                # where the store lives
 
 `config set` validates the value against the field's type and range before writing, so a bad value is rejected at the point of entry rather than at scrape time.
 
-## Runtime adoption status
+## Where settings are read
 
-The settings schema, the store, and the `config` CLI are complete. Runtime consumption is being adopted incrementally: the **`strategy_memory`, `metrics`, and `metrics_full_url`** settings are read from the resolved config (store + environment) on every CLI and MCP run today. The remaining knobs (browser, anti-bot, search, locale, cache) are exposed in the schema and persisted in the store for a control-plane GUI; their adoption into each command's option resolution is rolling out. Until then, set those via their environment variables or per-command flags.
+One model, `Settings` (`supacrawl/config.py`), holds every environment key supacrawl reads, and no other module touches the environment. It resolves default < stored TOML < environment, and the browser, search providers, URL guards, LLM client, REST API, cache, telemetry and MCP server all read it, so `supacrawl_health` reports the values the services run on. A per-command flag still wins over it, and the CLI commands pass their own flag defaults (`--timeout 60000`), so for those the flag default beats the store and the environment. A stored or environment value that fails validation is dropped with a warning and the default stands.
 
 ## Settings
 

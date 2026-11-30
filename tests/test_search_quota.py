@@ -23,6 +23,7 @@ from supacrawl.services.search.providers import (
     ProviderChain,
     ProviderHealth,
 )
+from tests.helpers import patch_health_settings
 
 CORRELATION_ID = "test-quota-1234"
 
@@ -364,8 +365,7 @@ class TestHealthToolLowCreditWarning:
         svc = MagicMock()
         svc.provider_chain = chain
 
-        _SETTINGS_PATH = "supacrawl.mcp.tools.health.settings"
-        with patch(_SETTINGS_PATH, search_providers=None, search_provider="brave", search_rate_limit=None):
+        with patch_health_settings(search_providers=None, search_provider="brave", search_rate_limit=None):
             result = _get_search_config(svc)
 
         assert "warning" in result
@@ -401,8 +401,7 @@ class TestHealthToolLowCreditWarning:
         svc = MagicMock()
         svc.provider_chain = chain
 
-        _SETTINGS_PATH = "supacrawl.mcp.tools.health.settings"
-        with patch(_SETTINGS_PATH, search_providers=None, search_provider="brave", search_rate_limit=None):
+        with patch_health_settings(search_providers=None, search_provider="brave", search_rate_limit=None):
             result = _get_search_config(svc)
 
         assert "warning" not in result
@@ -436,8 +435,7 @@ class TestHealthToolLowCreditWarning:
         svc = MagicMock()
         svc.provider_chain = chain
 
-        _SETTINGS_PATH = "supacrawl.mcp.tools.health.settings"
-        with patch(_SETTINGS_PATH, search_providers=None, search_provider="serper", search_rate_limit=None):
+        with patch_health_settings(search_providers=None, search_provider="serper", search_rate_limit=None):
             result = _get_search_config(svc)
 
         assert "warning" not in result

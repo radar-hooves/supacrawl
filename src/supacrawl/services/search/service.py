@@ -13,7 +13,6 @@ Provider chain can be configured via:
 import asyncio
 import contextlib
 import logging
-import os
 import time
 import warnings
 from collections import deque
@@ -24,6 +23,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ProviderError, generate_correlation_id
 from supacrawl.models import LocaleConfig, SearchFilters, SearchResult, SearchResultItem, SearchSourceType
 from supacrawl.services.search.providers import ProviderChain
@@ -236,7 +236,7 @@ class SearchService:
                 appended to the local metrics log. None == no telemetry.
         """
         self._scrape_service = scrape_service
-        self._brave_api_key = brave_api_key or os.getenv("BRAVE_API_KEY")
+        self._brave_api_key = brave_api_key or get_settings().brave_api_key
         self._locale_config = locale_config
         self._telemetry = telemetry
 
@@ -296,15 +296,10 @@ class SearchService:
         if rate_limit is not None:
             effective_rate = rate_limit
         else:
-            env_rate = os.getenv("SUPACRAWL_SEARCH_RATE_LIMIT")
-            if env_rate:
-                try:
-                    effective_rate = float(env_rate)
-                except ValueError:
-                    LOGGER.warning(f"Invalid SUPACRAWL_SEARCH_RATE_LIMIT={env_rate!r}, using provider default")
-                    effective_rate = _PROVIDER_RATE_LIMITS.get(self._provider, 10.0)
-            else:
-                effective_rate = _PROVIDER_RATE_LIMITS.get(self._provider, 10.0)
+            configured_rate = get_settings().search_rate_limit
+            effective_rate = (
+                configured_rate if configured_rate is not None else _PROVIDER_RATE_LIMITS.get(self._provider, 10.0)
+            )
 
         self._rate_limiter = _RateLimiter(effective_rate)
 
@@ -365,7 +360,7 @@ class SearchService:
 
         locale = self._locale_config
         if locale is None:
-            env_locale = os.getenv("SUPACRAWL_LOCALE")
+            env_locale = get_settings().explicit("locale")
             if env_locale:
                 locale = LocaleConfig(language=env_locale)
 

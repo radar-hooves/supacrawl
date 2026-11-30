@@ -233,9 +233,9 @@ def crawl_cmd(
     formats_list = list(formats)
     resolved_cache_dir = cache_dir
     if "changeTracking" in formats_list and not resolved_cache_dir:
-        from supacrawl.cache import CacheManager
+        from supacrawl.cache import default_cache_dir
 
-        resolved_cache_dir = CacheManager.DEFAULT_CACHE_DIR
+        resolved_cache_dir = default_cache_dir()
 
     async def run() -> Any:
         from urllib.parse import urlparse

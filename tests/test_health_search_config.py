@@ -14,12 +14,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from supacrawl.mcp.tools.health import _get_search_config
+from tests.helpers import patch_health_settings
 
 pytestmark = pytest.mark.mcp
 
 # Helpers
-
-_SETTINGS_PATH = "supacrawl.mcp.tools.health.settings"
 
 
 def _make_chain(active_names: list[str], all_names: list[str]) -> MagicMock:
@@ -74,7 +73,7 @@ class TestGetSearchConfigStatic:
     def test_brave_key_present_gives_ready_status(self) -> None:
         env = {"BRAVE_API_KEY": "test-brave-key"}
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs()),
+            patch_health_settings(**_settings_kwargs()),
             patch.dict("os.environ", env, clear=False),
         ):
             result = _get_search_config()
@@ -88,7 +87,7 @@ class TestGetSearchConfigStatic:
             ("BRAVE_API_KEY", "TAVILY_API_KEY", "SERPER_API_KEY", "SERPAPI_API_KEY", "EXA_API_KEY"), ""
         )
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs()),
+            patch_health_settings(**_settings_kwargs()),
             patch.dict("os.environ", env_remove, clear=False),
         ):
             # Unset by setting to empty — os.getenv returns empty string, bool("") is False
@@ -98,7 +97,7 @@ class TestGetSearchConfigStatic:
 
     def test_only_duckduckgo_configured_gives_degraded_with_warning(self) -> None:
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="duckduckgo")),
+            patch_health_settings(**_settings_kwargs(search_providers="duckduckgo")),
             patch.dict("os.environ", {"BRAVE_API_KEY": ""}, clear=False),
         ):
             result = _get_search_config()
@@ -112,7 +111,7 @@ class TestGetSearchConfigStatic:
     def test_tavily_key_present_gives_ready(self) -> None:
         env = {"BRAVE_API_KEY": "", "TAVILY_API_KEY": "tv-key"}
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="tavily")),
+            patch_health_settings(**_settings_kwargs(search_providers="tavily")),
             patch.dict("os.environ", env, clear=False),
         ):
             result = _get_search_config()
@@ -129,7 +128,7 @@ class TestGetSearchConfigStatic:
         """
         env = {"BRAVE_API_KEY": "", "SEARXNG_URL": "http://searxng.invalid"}
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="searxng")),
+            patch_health_settings(**_settings_kwargs(search_providers="searxng")),
             patch.dict("os.environ", env, clear=False),
         ):
             result = _get_search_config()
@@ -140,7 +139,7 @@ class TestGetSearchConfigStatic:
     def test_searxng_without_url_stays_degraded(self) -> None:
         env = {"BRAVE_API_KEY": "", "SEARXNG_URL": ""}
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="searxng")),
+            patch_health_settings(**_settings_kwargs(search_providers="searxng")),
             patch.dict("os.environ", env, clear=False),
         ):
             result = _get_search_config()
@@ -151,7 +150,7 @@ class TestGetSearchConfigStatic:
     def test_mixed_configured_unconfigured_uses_first_configured(self) -> None:
         env = {"BRAVE_API_KEY": "", "TAVILY_API_KEY": "", "SERPER_API_KEY": "sr-key"}
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="brave,tavily,serper")),
+            patch_health_settings(**_settings_kwargs(search_providers="brave,tavily,serper")),
             patch.dict("os.environ", env, clear=False),
         ):
             result = _get_search_config()
@@ -162,7 +161,7 @@ class TestGetSearchConfigStatic:
     def test_configured_providers_list_reflects_settings(self) -> None:
         env = {"SERPER_API_KEY": "sr-key", "EXA_API_KEY": ""}
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="serper,exa")),
+            patch_health_settings(**_settings_kwargs(search_providers="serper,exa")),
             patch.dict("os.environ", env, clear=False),
         ):
             result = _get_search_config()
@@ -171,7 +170,7 @@ class TestGetSearchConfigStatic:
 
     def test_providers_health_dict_absent_without_service(self) -> None:
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs()),
+            patch_health_settings(**_settings_kwargs()),
             patch.dict("os.environ", {"BRAVE_API_KEY": "bk"}, clear=False),
         ):
             result = _get_search_config()
@@ -180,14 +179,14 @@ class TestGetSearchConfigStatic:
 
     def test_brave_api_key_configured_flag_reflects_env(self) -> None:
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs()),
+            patch_health_settings(**_settings_kwargs()),
             patch.dict("os.environ", {"BRAVE_API_KEY": ""}, clear=False),
         ):
             result = _get_search_config()
         assert result["brave_api_key_configured"] is False
 
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs()),
+            patch_health_settings(**_settings_kwargs()),
             patch.dict("os.environ", {"BRAVE_API_KEY": "real-key"}, clear=False),
         ):
             result = _get_search_config()
@@ -202,7 +201,7 @@ class TestGetSearchConfigLive:
 
     def test_active_provider_gives_ready_status(self) -> None:
         svc = _make_search_service(active_names=["brave"], all_names=["brave"])
-        with patch(_SETTINGS_PATH, **_settings_kwargs()):
+        with patch_health_settings(**_settings_kwargs()):
             result = _get_search_config(svc)
 
         assert result["status"] == "ready"
@@ -210,14 +209,14 @@ class TestGetSearchConfigLive:
 
     def test_no_active_providers_gives_degraded_status(self) -> None:
         svc = _make_search_service(active_names=[], all_names=["brave"])
-        with patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="brave")):
+        with patch_health_settings(**_settings_kwargs(search_providers="brave")):
             result = _get_search_config(svc)
 
         assert result["status"] == "degraded"
 
     def test_providers_health_dict_present_with_service(self) -> None:
         svc = _make_search_service(active_names=["brave"], all_names=["brave"])
-        with patch(_SETTINGS_PATH, **_settings_kwargs()):
+        with patch_health_settings(**_settings_kwargs()):
             result = _get_search_config(svc)
 
         assert "providers" in result
@@ -225,14 +224,14 @@ class TestGetSearchConfigLive:
 
     def test_effective_provider_is_first_active(self) -> None:
         svc = _make_search_service(active_names=["tavily", "serper"], all_names=["brave", "tavily", "serper"])
-        with patch(_SETTINGS_PATH, **_settings_kwargs(search_providers="brave,tavily,serper")):
+        with patch_health_settings(**_settings_kwargs(search_providers="brave,tavily,serper")):
             result = _get_search_config(svc)
 
         assert result["effective_provider"] == "tavily"
 
     def test_rate_limit_rps_present(self) -> None:
         with (
-            patch(_SETTINGS_PATH, **_settings_kwargs()),
+            patch_health_settings(**_settings_kwargs()),
             patch.dict("os.environ", {"BRAVE_API_KEY": "bk"}, clear=False),
         ):
             result = _get_search_config()

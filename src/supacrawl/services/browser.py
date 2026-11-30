@@ -54,6 +54,7 @@ from urllib.parse import urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ValidationError
 from supacrawl.services.renderers import page_closed, page_opened, schedule_reap
 from supacrawl.services.url_guard import block_page_scripts, guarded_hop, resolve_and_pin, strict_mode
@@ -405,8 +406,6 @@ ENGINE_CHOICES = ("playwright", "patchright", "camoufox")
 
 # Reason categories reported when an engine is unusable. Deliberately coarse and
 # machine-readable — they say WHAT is missing, and never leak an internal path.
-# Bound on a graceful browser close before the driver reaps it (see _close_timeout_s).
-_DEFAULT_CLOSE_TIMEOUT_S = 3.0
 
 ENGINE_REASON_NOT_INSTALLED = "not_installed"  # the Python package is absent
 ENGINE_REASON_BROWSER_NOT_INSTALLED = "browser_not_installed"  # package present, browser binary not fetched
@@ -452,7 +451,7 @@ def _playwright_browsers_dir() -> Path | None:
     cheaply, so we report it as unknown), otherwise the per-OS cache directory.
     Both playwright and patchright fetch Chromium into this same registry.
     """
-    env = os.getenv("PLAYWRIGHT_BROWSERS_PATH")
+    env = get_settings().playwright_browsers_path
     if env:
         if env == "0":
             return None  # bundled next to the package; not resolvable cheaply
@@ -460,7 +459,7 @@ def _playwright_browsers_dir() -> Path | None:
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Caches" / "ms-playwright"
     if sys.platform == "win32":
-        local = os.getenv("LOCALAPPDATA")
+        local = get_settings().localappdata
         base = Path(local) if local else Path.home() / "AppData" / "Local"
         return base / "ms-playwright"
     return Path.home() / ".cache" / "ms-playwright"
@@ -565,21 +564,15 @@ def _close_timeout_s() -> float:
     ``SUPACRAWL_BROWSER_CLOSE_TIMEOUT`` raises the bound where a caller wants the
     politer close; 0 or a negative value reaps immediately.
     """
-    raw = os.getenv("SUPACRAWL_BROWSER_CLOSE_TIMEOUT")
-    if raw is None:
-        return _DEFAULT_CLOSE_TIMEOUT_S
-    try:
-        return max(0.0, float(raw))
-    except ValueError:
-        LOGGER.debug("Ignoring non-numeric SUPACRAWL_BROWSER_CLOSE_TIMEOUT=%r", raw)
-        return _DEFAULT_CLOSE_TIMEOUT_S
+    return get_settings().browser_close_timeout
 
 
 def _display_available() -> bool:
     """Whether a headed browser could open a window here: always on macOS and Windows, a display on Linux."""
     if sys.platform in ("darwin", "win32"):
         return True
-    return bool(os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY"))
+    settings = get_settings()
+    return bool(settings.display or settings.wayland_display)
 
 
 def _is_containerised() -> bool:
@@ -607,9 +600,9 @@ def _should_disable_dev_shm() -> bool:
     An explicit ``SUPACRAWL_DISABLE_DEV_SHM`` wins in both directions; otherwise
     it is on inside a container and off on a normal host.
     """
-    override = os.getenv("SUPACRAWL_DISABLE_DEV_SHM")
+    override = get_settings().disable_dev_shm
     if override is not None:
-        return override.strip().lower() in {"1", "true", "yes", "on"}
+        return override
     return _is_containerised()
 
 
@@ -819,6 +812,8 @@ class BrowserManager:
         # Headless defaults: Patchright prefers headful, Camoufox works headless
         if headless is not None:
             self.headless = headless
+        elif (configured := get_settings().explicit("headless")) is not None:
+            self.headless = configured
         elif self.engine == "patchright":
             # Patchright + headless has worse detection scores than headful, but a
             # headed Chromium needs a display: on a server without one the launch
@@ -826,20 +821,17 @@ class BrowserManager:
             # (measured 31/10/2026: every bot-walled page ended on the HTTP 403
             # because the Patchright rung never started and Camoufox was never
             # reached). Headful only where a display exists.
-            self.headless = self._env_bool("SUPACRAWL_HEADLESS", not _display_available())
-        elif self.engine == "camoufox":
-            # Camoufox works well headless with humanize=True
-            self.headless = self._env_bool("SUPACRAWL_HEADLESS", True)
+            self.headless = not _display_available()
         else:
-            self.headless = self._env_bool("SUPACRAWL_HEADLESS", True)
+            self.headless = True
 
-        self.timeout_ms = timeout_ms or int(os.getenv("SUPACRAWL_TIMEOUT", "60000"))
+        self.timeout_ms = timeout_ms or get_settings().timeout
         # Only set user_agent if explicitly provided or env var is set
         # Otherwise let Playwright use its real browser UA (reduces fingerprint mismatch)
         # Note: Camoufox generates its own fingerprint, so user_agent is not set for it
-        self.user_agent = user_agent or os.getenv("SUPACRAWL_USER_AGENT")
+        self.user_agent = user_agent or get_settings().user_agent
         self.locale_config = locale_config
-        self.proxy = proxy or os.getenv("SUPACRAWL_PROXY")
+        self.proxy = proxy or get_settings().proxy
         self.firefox_user_prefs = firefox_user_prefs
         self._browser: Browser | BrowserContext | None = None
         self._playwright: Any = None
@@ -861,14 +853,6 @@ class BrowserManager:
         # None, never 0.0: monotonic() starts near process uptime, so 0.0 reads as
         # "ages ago" on a long-lived box and "just now" on a fresh container.
         self._last_relaunch_failure_at: float | None = None
-
-    @staticmethod
-    def _env_bool(key: str, default: bool) -> bool:
-        """Get boolean from environment variable."""
-        val = os.getenv(key)
-        if val is None:
-            return default
-        return val.strip().lower() in {"1", "true", "yes", "on"}
 
     def _resolve_device_config(self, device: str) -> dict[str, Any]:
         """Resolve a Playwright device name to context options.
@@ -973,8 +957,8 @@ class BrowserManager:
             )
         else:
             # Check for explicit environment variable configuration
-            locale_env = os.getenv("SUPACRAWL_LOCALE")
-            timezone_env = os.getenv("SUPACRAWL_TIMEZONE")
+            locale_env = get_settings().explicit("locale")
+            timezone_env = get_settings().explicit("timezone")
 
             # Only set if explicitly configured via env vars
             if locale_env:
@@ -1128,9 +1112,12 @@ class BrowserManager:
         # libraries; on NixOS they are not on the default search path, and the
         # same path on LD_LIBRARY_PATH crashes the Chromium engines, so it is
         # handed to this launch alone.
-        libs = os.getenv("SUPACRAWL_CAMOUFOX_LIBS")
+        libs = get_settings().camoufox_libs
         if libs:
-            camoufox_options["env"] = {**os.environ, "LD_LIBRARY_PATH": libs}
+            camoufox_options["env"] = {
+                **os.environ,  # the child inherits the whole process environment
+                "LD_LIBRARY_PATH": libs,
+            }
 
         # Camoufox returns a context manager; we enter it and store the browser
         self._camoufox_cm = AsyncCamoufox(**camoufox_options)  # type: ignore[no-untyped-call]
@@ -1552,15 +1539,9 @@ class BrowserManager:
             engine_in_use = self._browser
 
             # Navigate to URL - use parameter if provided, else fall back to env var
-            if wait_until is None:
-                wait_until_env = os.getenv("SUPACRAWL_WAIT_UNTIL", "domcontentloaded")
-                wait_until_resolved: Literal["commit", "domcontentloaded", "load", "networkidle"] = (
-                    wait_until_env  # type: ignore[assignment]
-                    if wait_until_env in ("commit", "domcontentloaded", "load", "networkidle")
-                    else "domcontentloaded"
-                )
-            else:
-                wait_until_resolved = wait_until
+            wait_until_resolved: Literal["commit", "domcontentloaded", "load", "networkidle"] = (
+                wait_until or get_settings().wait_until
+            )
             # Chromium resolves and connects itself, so the pinned-address
             # guarantee the httpx path gets is not available here (#152). The
             # target was already validated above (pre-flight), and every
@@ -1897,15 +1878,9 @@ class BrowserManager:
             engine_in_use = self._browser
 
             # Navigate to URL - use parameter if provided, else fall back to env var
-            if wait_until is None:
-                wait_until_env = os.getenv("SUPACRAWL_WAIT_UNTIL", "domcontentloaded")
-                wait_until_resolved: Literal["commit", "domcontentloaded", "load", "networkidle"] = (
-                    wait_until_env  # type: ignore[assignment]
-                    if wait_until_env in ("commit", "domcontentloaded", "load", "networkidle")
-                    else "domcontentloaded"
-                )
-            else:
-                wait_until_resolved = wait_until
+            wait_until_resolved: Literal["commit", "domcontentloaded", "load", "networkidle"] = (
+                wait_until or get_settings().wait_until
+            )
             await _install_navigation_guard(page)
             await page.goto(url, wait_until=wait_until_resolved, timeout=self.timeout_ms)
 

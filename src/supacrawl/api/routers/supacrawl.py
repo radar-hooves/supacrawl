@@ -65,14 +65,12 @@ async def config_effective(
     object reports only *whether* each credential is configured — never its
     value — so a GUI can show "configured" / "not set" indicators safely.
     """
-    from supacrawl.config import SupacrawlSecrets, load_config
+    from supacrawl.config import SupacrawlConfig, SupacrawlSecrets, get_settings
 
-    config = load_config()
-    secrets = SupacrawlSecrets.from_env()
-    config_dump = config.model_dump(mode="json")
+    config_dump = get_settings().model_dump(mode="json", include=set(SupacrawlConfig.model_fields))
     return {
         "config": config_dump,
-        "secrets": secrets.configured(),
+        "secrets": SupacrawlSecrets.from_env().configured(),
     }
 
 

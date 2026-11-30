@@ -38,6 +38,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
+from supacrawl.config import get_settings
+
 if TYPE_CHECKING:
     from supacrawl.models import ScrapeResult
 
@@ -107,7 +109,7 @@ class MetricsSink:
         if metrics_dir is not None:
             self.metrics_dir = metrics_dir
         else:
-            env_dir = os.environ.get("SUPACRAWL_METRICS_DIR")
+            env_dir = get_settings().metrics_dir
             self.metrics_dir = Path(env_dir) if env_dir else self.DEFAULT_METRICS_DIR
         self.path = self.metrics_dir / "events.jsonl"
         self._full_url = full_url
@@ -123,9 +125,7 @@ class MetricsSink:
         full URLs/queries. Used by the CLI and MCP wiring so field telemetry is on
         out of the box for the primary entry points while remaining opt-out and local.
         """
-        from supacrawl.config import load_config
-
-        config = load_config()
+        config = get_settings()
         if not config.metrics:
             return None
         try:
@@ -204,7 +204,7 @@ class MetricsReader:
         if metrics_dir is not None:
             self.metrics_dir = metrics_dir
         else:
-            env_dir = os.environ.get("SUPACRAWL_METRICS_DIR")
+            env_dir = get_settings().metrics_dir
             self.metrics_dir = Path(env_dir) if env_dir else MetricsSink.DEFAULT_METRICS_DIR
         self.path = self.metrics_dir / "events.jsonl"
 

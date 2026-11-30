@@ -199,9 +199,9 @@ async def supacrawl_crawl(
         # Auto-resolve cache directory when change tracking is requested
         cache_dir = None
         if format_list and "changeTracking" in format_list:
-            from supacrawl.cache import CacheManager
+            from supacrawl.cache import default_cache_dir
 
-            cache_dir = CacheManager.DEFAULT_CACHE_DIR
+            cache_dir = default_cache_dir()
 
         pages = []
         total_crawled = 0

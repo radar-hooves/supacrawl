@@ -1,9 +1,9 @@
 """API key authentication dependency."""
 
-import os
-
 from fastapi import HTTPException, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from supacrawl.config import get_settings
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -20,7 +20,7 @@ async def get_api_key(
     Returns:
         The validated API key, or ``None`` when auth is disabled.
     """
-    expected = os.environ.get("SUPACRAWL_API_KEY")
+    expected = get_settings().api_key
 
     if expected is None:
         # Auth disabled; pass all requests through.

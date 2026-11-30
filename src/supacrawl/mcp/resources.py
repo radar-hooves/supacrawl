@@ -5,8 +5,9 @@ capabilities, formats, and configuration.
 """
 
 import json
-import os
 from typing import TYPE_CHECKING
+
+from supacrawl.config import get_settings
 
 if TYPE_CHECKING:
     from supacrawl.services.registry import SupacrawlServices
@@ -176,8 +177,9 @@ async def get_search_providers_resource() -> str:
 
 async def get_llm_config_resource() -> str:
     """Get current LLM configuration status."""
-    provider = os.getenv("SUPACRAWL_LLM_PROVIDER", "ollama")
-    model = os.getenv("SUPACRAWL_LLM_MODEL", "llama3.2")
+    settings = get_settings()
+    provider = settings.llm_provider or "ollama"
+    model = settings.llm_model or "llama3.2"
 
     config = {
         "provider": provider,
@@ -189,18 +191,18 @@ async def get_llm_config_resource() -> str:
     # Check if provider is properly configured
     if provider == "ollama":
         config["configured"] = True
-        config["host"] = os.getenv("OLLAMA_HOST", "http://localhost:11434")
+        config["host"] = settings.ollama_host or "http://localhost:11434"
     elif provider == "openai":
-        config["configured"] = bool(os.getenv("OPENAI_API_KEY"))
+        config["configured"] = bool(settings.openai_api_key)
     elif provider == "anthropic":
-        config["configured"] = bool(os.getenv("ANTHROPIC_API_KEY"))
+        config["configured"] = bool(settings.anthropic_api_key)
 
     return json.dumps(config, indent=2)
 
 
 async def get_capabilities_resource(api_client: "SupacrawlServices | None" = None) -> str:
     """Get overall server capabilities and status."""
-    from supacrawl.mcp.config import settings
+    settings = get_settings()
 
     capabilities = {
         "tools": {
@@ -246,17 +248,18 @@ def check_llm_available() -> tuple[bool, str]:
     Returns:
         Tuple of (is_available, message)
     """
-    provider = os.getenv("SUPACRAWL_LLM_PROVIDER", "ollama")
+    settings = get_settings()
+    provider = settings.llm_provider or "ollama"
 
     if provider == "ollama":
         # Ollama is assumed available if no API key needed
         return True, "Ollama configured (ensure ollama is running)"
     elif provider == "openai":
-        if os.getenv("OPENAI_API_KEY"):
+        if settings.openai_api_key:
             return True, "OpenAI configured"
         return False, "OpenAI requires OPENAI_API_KEY environment variable"
     elif provider == "anthropic":
-        if os.getenv("ANTHROPIC_API_KEY"):
+        if settings.anthropic_api_key:
             return True, "Anthropic configured"
         return False, "Anthropic requires ANTHROPIC_API_KEY environment variable"
     else:

@@ -30,6 +30,7 @@ import anyio
 from mcp_common.auth import StaticBearerVerifier
 from mcp_common.server import BaseMCPServer
 
+from supacrawl.config import get_settings as core_settings
 from supacrawl.mcp.config import (
     ALLOWED_HOSTS,
     ALLOWED_ORIGINS,
@@ -152,7 +153,7 @@ class SupacrawlServer(BaseMCPServer):
             SupacrawlConnectionError: When the broker cannot produce a usable
                 credential, or produces one missing either half of the pair.
         """
-        name = self._settings.searxng_portcullis_credential
+        name = core_settings().searxng_portcullis_credential
         if not name:
             return None, None
 

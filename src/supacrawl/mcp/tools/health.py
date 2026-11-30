@@ -1,12 +1,13 @@
 """Health check tool for Supacrawl MCP server."""
 
 import asyncio
-import os
+from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import Field
 
-from supacrawl.mcp.config import SERVICE_VERSION, settings
+from supacrawl.config import get_settings
+from supacrawl.mcp.config import SERVICE_VERSION
 from supacrawl.mcp.tools import mask_secrets
 from supacrawl.services.content_filter import available_extras
 from supacrawl.services.registry import SupacrawlServices
@@ -35,7 +36,8 @@ def _masked(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _get_cache_info() -> dict[str, Any]:
     """Get cache directory statistics if caching is enabled."""
-    cache_path = settings.get_cache_path()
+    configured = get_settings().cache_dir
+    cache_path = Path(configured).expanduser() if configured else None
     if not cache_path or not cache_path.exists():
         return {"enabled": False}
 
@@ -60,8 +62,9 @@ def _get_cache_info() -> dict[str, Any]:
 
 def _get_llm_config() -> dict[str, Any]:
     """Get LLM configuration status (used for json extraction format)."""
-    provider = os.getenv("SUPACRAWL_LLM_PROVIDER")
-    model = os.getenv("SUPACRAWL_LLM_MODEL")
+    settings = get_settings()
+    provider = settings.llm_provider
+    model = settings.llm_model
 
     if not provider:
         return {"configured": False}
@@ -82,7 +85,8 @@ def _get_search_config(search_service: Any = None) -> dict[str, Any]:
     """
     from supacrawl.services.search import _PROVIDER_RATE_LIMITS
 
-    has_brave_key = bool(os.getenv("BRAVE_API_KEY"))
+    settings = get_settings()
+    has_brave_key = bool(settings.brave_api_key)
 
     # Determine effective rate limit
     primary_provider = "brave"
@@ -131,12 +135,12 @@ def _get_search_config(search_service: Any = None) -> dict[str, Any]:
         provider_health = {}
         # Static check: verify at least one provider has its API key configured
         _provider_key_envs = {
-            "brave": "BRAVE_API_KEY",
-            "tavily": "TAVILY_API_KEY",
-            "serper": "SERPER_API_KEY",
-            "serpapi": "SERPAPI_API_KEY",
-            "exa": "EXA_API_KEY",
-            "searxng": "SEARXNG_URL",
+            "brave": "brave_api_key",
+            "tavily": "tavily_api_key",
+            "serper": "serper_api_key",
+            "serpapi": "serpapi_api_key",
+            "exa": "exa_api_key",
+            "searxng": "searxng_url",
         }
         effective_provider = "none"
         status = "degraded"
@@ -146,8 +150,8 @@ def _get_search_config(search_service: Any = None) -> dict[str, Any]:
                 if effective_provider == "none":
                     effective_provider = "duckduckgo"
                 continue
-            env_var = _provider_key_envs.get(p)
-            if env_var and bool(os.getenv(env_var)):
+            setting = _provider_key_envs.get(p)
+            if setting and bool(getattr(settings, setting)):
                 effective_provider = p
                 status = "ready"
                 break
@@ -284,6 +288,7 @@ def _get_browser_config(browser_manager: Any | None = None) -> dict[str, Any]:
     Returns:
         Browser settings, plus ``alive``/``relaunches`` when a shared engine exists.
     """
+    settings = get_settings()
     config: dict[str, Any] = {
         "headless": settings.headless,
         "timeout_ms": settings.timeout,
@@ -439,8 +444,8 @@ async def supacrawl_health(
                     "extraction": available_extras(),
                 },
                 "features": {
-                    "captcha_solving": settings.solve_captcha,
-                    "stealth_mode": settings.stealth,
+                    "captcha_solving": get_settings().solve_captcha,
+                    "stealth_mode": get_settings().stealth,
                 },
                 "version": _get_version_info(),
             }

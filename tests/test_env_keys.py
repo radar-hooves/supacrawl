@@ -10,6 +10,7 @@ import asyncio
 
 import pytest
 
+from supacrawl.config import Settings
 from supacrawl.llm.config import load_llm_config, resolve_base_url
 from supacrawl.services import browser as browser_mod
 from supacrawl.services import captcha, renderers, scrape
@@ -212,8 +213,12 @@ def test_browser_locale_and_timezone_only_when_set(monkeypatch):
 
 def test_close_timeout_and_renderer_budget(monkeypatch):
     for fn, key, default in (
-        (browser_mod._close_timeout_s, "SUPACRAWL_BROWSER_CLOSE_TIMEOUT", browser_mod._DEFAULT_CLOSE_TIMEOUT_S),
-        (renderers.renderer_budget_s, "SUPACRAWL_RENDERER_BUDGET", renderers._DEFAULT_BUDGET_S),
+        (
+            browser_mod._close_timeout_s,
+            "SUPACRAWL_BROWSER_CLOSE_TIMEOUT",
+            Settings.model_fields["browser_close_timeout"].default,
+        ),
+        (renderers.renderer_budget_s, "SUPACRAWL_RENDERER_BUDGET", Settings.model_fields["renderer_budget"].default),
     ):
         monkeypatch.delenv(key, raising=False)
         assert fn() == default

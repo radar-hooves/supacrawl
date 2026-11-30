@@ -23,6 +23,7 @@ import signal
 import sys
 from pathlib import Path
 
+from supacrawl.config import get_settings
 from supacrawl.utils import log_with_correlation
 
 LOGGER = logging.getLogger(__name__)
@@ -57,14 +58,7 @@ def open_pages() -> int:
 
 
 def renderer_budget_s() -> float:
-    raw = os.getenv("SUPACRAWL_RENDERER_BUDGET")
-    if raw is None:
-        return _DEFAULT_BUDGET_S
-    try:
-        return max(0.0, float(raw))
-    except ValueError:
-        LOGGER.debug("Ignoring non-numeric SUPACRAWL_RENDERER_BUDGET=%r", raw)
-        return _DEFAULT_BUDGET_S
+    return get_settings().renderer_budget
 
 
 def _stat_fields(pid: int) -> list[str] | None:

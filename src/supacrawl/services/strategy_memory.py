@@ -37,6 +37,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel
 
+from supacrawl.config import get_settings
+
 if TYPE_CHECKING:
     from supacrawl.models import ScrapeResult
 
@@ -141,7 +143,7 @@ class StrategyStore:
         if strategy_dir is not None:
             self.strategy_dir = strategy_dir
         else:
-            env_dir = os.environ.get("SUPACRAWL_STRATEGY_DIR")
+            env_dir = get_settings().strategy_dir
             self.strategy_dir = Path(env_dir) if env_dir else self.DEFAULT_STRATEGY_DIR
         self.path = self.strategy_dir / "strategies.json"
         self._explore_rate = explore_rate
@@ -157,9 +159,7 @@ class StrategyStore:
         Used by the CLI and MCP wiring so per-domain learning is on out of the box
         for the primary entry points while remaining opt-out and local.
         """
-        from supacrawl.config import load_config
-
-        if not load_config().strategy_memory:
+        if not get_settings().strategy_memory:
             return None
         try:
             return cls()

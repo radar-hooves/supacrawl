@@ -1,11 +1,11 @@
 """Exa.ai search provider implementation."""
 
 import logging
-import os
 from typing import ClassVar
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ProviderError
 from supacrawl.models import SearchFilters, SearchResultItem, SearchSourceType
 from supacrawl.services.search.filters import iso_to_exa_datetime, time_range_to_start_date
@@ -24,7 +24,7 @@ class ExaProvider:
     API_BASE = "https://api.exa.ai"
 
     def __init__(self, api_key: str | None = None) -> None:
-        self._api_key = api_key or os.getenv("EXA_API_KEY")
+        self._api_key = api_key or get_settings().exa_api_key
         self._http_client: httpx.AsyncClient | None = None
 
     @property

@@ -23,13 +23,13 @@ Prefer SEARXNG_USERNAME / SEARXNG_PASSWORD, which win when both are set.
 """
 
 import logging
-import os
 import re
 from typing import Any
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ProviderError
 from supacrawl.models import SearchFilters, SearchResultItem, SearchSourceType
 from supacrawl.services.search.filters import domain_operator_query
@@ -126,12 +126,12 @@ class SearXNGProvider:
         username: str | None = None,
         password: str | None = None,
     ) -> None:
-        resolved = url or os.getenv("SEARXNG_URL", "") or ""
+        resolved = url or get_settings().searxng_url or ""
         clean_url, url_auth = _split_url_credentials(resolved.rstrip("/"))
         self._url = clean_url.rstrip("/")
 
-        explicit_username = username if username is not None else os.getenv("SEARXNG_USERNAME") or None
-        explicit_password = password if password is not None else os.getenv("SEARXNG_PASSWORD") or None
+        explicit_username = username if username is not None else get_settings().searxng_username
+        explicit_password = password if password is not None else get_settings().searxng_password
         if explicit_username and explicit_password:
             self._auth: httpx.BasicAuth | None = httpx.BasicAuth(explicit_username, explicit_password)
         else:

@@ -1,10 +1,10 @@
 """SerpAPI search provider implementation."""
 
 import logging
-import os
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ProviderError
 from supacrawl.models import SearchFilters, SearchResultItem, SearchSourceType
 from supacrawl.services.search.filters import domain_operator_query, iso_to_us_date
@@ -22,7 +22,7 @@ class SerpAPIProvider:
     API_BASE = "https://serpapi.com"
 
     def __init__(self, api_key: str | None = None) -> None:
-        self._api_key = api_key or os.getenv("SERPAPI_API_KEY")
+        self._api_key = api_key or get_settings().serpapi_api_key
         self._http_client: httpx.AsyncClient | None = None
 
     @property

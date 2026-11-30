@@ -34,9 +34,22 @@ def test_scrape_honours_cache_dir_env(monkeypatch, tmp_path):
 
 def test_crawl_honours_cache_dir_env(monkeypatch, tmp_path):
     monkeypatch.setenv("SUPACRAWL_CACHE_DIR", str(tmp_path))
-    seen = _capture(monkeypatch, "supacrawl.services.crawl", "CrawlService")
-    CliRunner().invoke(app, ["crawl", "https://example.test", "--formats", "markdown,changeTracking"])
-    assert str(seen.get("cache_dir")) == str(tmp_path)
+    seen: dict = {}
+
+    class Stub:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def crawl(self, **kwargs):
+            seen.update(kwargs)
+            raise _Stop
+            yield
+
+    monkeypatch.setattr("supacrawl.services.crawl.CrawlService", Stub)
+    CliRunner().invoke(
+        app, ["crawl", "https://example.test", "-o", str(tmp_path / "out"), "--format", "changeTracking"]
+    )
+    assert str(seen["cache_dir"]) == str(tmp_path)
 
 
 def test_health_reports_what_the_services_run_on(monkeypatch, tmp_path):

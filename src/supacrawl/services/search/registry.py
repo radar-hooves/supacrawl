@@ -5,10 +5,10 @@ so unused providers don't add import overhead.
 """
 
 import logging
-import os
 
 import httpx
 
+from supacrawl.config import get_settings
 from supacrawl.services.search.providers import ProviderChain, SearchProvider
 
 LOGGER = logging.getLogger(__name__)
@@ -107,7 +107,7 @@ def strict_providers_enabled() -> bool:
     deployment where a query reaching an unconfigured third-party engine is a
     privacy incident rather than an inconvenience (#158).
     """
-    return os.getenv("SUPACRAWL_SEARCH_STRICT_PROVIDERS", "").strip().lower() in {"1", "true", "yes", "on"}
+    return get_settings().search_strict_providers
 
 
 def public_fallback_enabled() -> bool:
@@ -122,7 +122,7 @@ def public_fallback_enabled() -> bool:
     a clean provenance — sets this to route a failed configured backend on to
     DuckDuckGo. SUPACRAWL_SEARCH_STRICT_PROVIDERS still overrides it to off.
     """
-    return os.getenv("SUPACRAWL_SEARCH_PUBLIC_FALLBACK", "").strip().lower() in {"1", "true", "yes", "on"}
+    return get_settings().search_public_fallback
 
 
 def build_provider_chain(
@@ -157,7 +157,7 @@ def build_provider_chain(
     """
     # Resolve provider list
     if providers is None:
-        env_val = os.getenv("SUPACRAWL_SEARCH_PROVIDERS")
+        env_val = get_settings().search_providers
         if env_val:
             provider_names = [p.strip().lower() for p in env_val.split(",") if p.strip()]
         else:

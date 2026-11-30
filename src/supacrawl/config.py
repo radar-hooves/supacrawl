@@ -6,24 +6,22 @@ dashboard consumes ``config_schema()`` to render a settings form, and reads or
 writes the store through ``load_config()`` / ``save_config()`` — one load/save
 API the CLI and a GUI share. The CLI manages it with ``supacrawl config``.
 
-Two models, by design:
+One model, ``Settings``, holds everything the process reads from its
+environment; ``get_settings()`` resolves it once per environment and store state
+and every module reads it from there. No other module touches ``os.environ``.
 
 - ``SupacrawlConfig`` — the tunable scrape/search knobs, each annotated with
   ``x-ui`` metadata (``group`` / ``order`` / ``widget`` / ``help`` and an
-  optional ``visible_when``) so a GUI can render the form straight from
-  ``model_json_schema()``. No secret ever lives in this model.
-- ``SupacrawlSecrets`` — credentials, read from the environment, carrying **no**
-  ``x-ui`` so they are structurally absent from the GUI schema. The store never
-  persists them, and their values are never returned — only whether each is set.
+  optional ``visible_when``). It is the TOML store's schema; no secret lives in it.
+- ``Settings`` — ``SupacrawlConfig`` plus the environment-only keys: credentials
+  (never stored, never dumped, never repr'd), guards, LLM endpoint, directories.
+- ``SupacrawlSecrets`` — a presence view of the credentials; only whether each
+  is set is ever returned.
 
 Precedence, lowest to highest: model default < stored TOML < environment. A
 caller's per-invocation argument (a CLI flag) overrides all three at the call
-site; this module resolves the standing baseline beneath it.
-
-The settings under ``mcp/config.py`` remain the MCP server's deployment-infra
-loader (allowed origins, service name, log level); unifying the overlapping
-scrape knobs with this model is the runtime-adoption step that belongs with the
-dashboard build, not this seam.
+site. An invalid environment or stored value is dropped with a warning and the
+default stands, so a typo never stops a scrape.
 """
 
 from __future__ import annotations
@@ -32,13 +30,32 @@ import logging
 import os
 import tomllib
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import tomli_w
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, field_validator
 
 _ENV_PREFIX = "SUPACRAWL_"
 _DEFAULT_CONFIG_PATH = Path("~/.supacrawl/config.toml")
+_LOGGER = logging.getLogger(__name__)
+
+
+def _truthy(value: Any) -> Any:
+    return value.strip().lower() in {"1", "true", "yes", "on"} if isinstance(value, str) else value
+
+
+def _not_falsy(value: Any) -> Any:
+    return value.strip().lower() not in {"0", "false", "no"} if isinstance(value, str) else value
+
+
+def _non_negative(value: Any) -> Any:
+    try:
+        return max(0.0, float(value))
+    except TypeError, ValueError:
+        return value
+
+
+Flag = Annotated[bool, BeforeValidator(_truthy)]
 
 
 def _ui(
@@ -95,7 +112,7 @@ class SupacrawlConfig(BaseModel):
             help="How long to wait for a page to load before giving up, in milliseconds.",
         ),
     )
-    headless: bool = Field(
+    headless: Flag = Field(
         default=True,
         title="Headless",
         json_schema_extra=_ui(
@@ -105,7 +122,7 @@ class SupacrawlConfig(BaseModel):
             help="Run the browser without a visible window. Turn off only for debugging.",
         ),
     )
-    wait_until: Literal["domcontentloaded", "load", "networkidle"] = Field(
+    wait_until: Literal["commit", "domcontentloaded", "load", "networkidle"] = Field(
         default="domcontentloaded",
         title="Wait until",
         json_schema_extra=_ui(
@@ -324,8 +341,9 @@ class SupacrawlSecrets(BaseModel):
 
     @classmethod
     def from_env(cls) -> SupacrawlSecrets:
-        """Build from the process environment."""
-        return cls(**{field: os.environ.get(env) or None for field, env in _SECRET_ENV.items()})
+        """Build from the resolved settings."""
+        settings = get_settings()
+        return cls(**{field: getattr(settings, field) for field in _SECRET_ENV})
 
     def configured(self) -> dict[str, bool]:
         """Report which secrets are set, by name, without exposing any value.
@@ -334,6 +352,101 @@ class SupacrawlSecrets(BaseModel):
         process through this method.
         """
         return {field: getattr(self, field) is not None for field in _SECRET_ENV}
+
+
+def _secret() -> Any:
+    return Field(default=None, repr=False, exclude=True)
+
+
+# Environment names that do not follow ``SUPACRAWL_<FIELD>``; credentials are in ``_SECRET_ENV``.
+_ENV_NAMES: dict[str, str] = {
+    **_SECRET_ENV,
+    "api_key": "SUPACRAWL_API_KEY",
+    "captcha_timeout": "CAPTCHA_TIMEOUT",
+    "searxng_url": "SEARXNG_URL",
+    "searxng_portcullis_credential": "SEARXNG_PORTCULLIS_CREDENTIAL",
+    "ollama_host": "OLLAMA_HOST",
+    "openai_base_url": "OPENAI_BASE_URL",
+    "playwright_browsers_path": "PLAYWRIGHT_BROWSERS_PATH",
+    "localappdata": "LOCALAPPDATA",
+    "display": "DISPLAY",
+    "wayland_display": "WAYLAND_DISPLAY",
+}
+
+
+class Settings(SupacrawlConfig):
+    """Everything the process reads from its environment, in one object.
+
+    The tunable knobs are inherited from ``SupacrawlConfig``. The fields below
+    are environment-only: credentials (excluded from dumps and reprs), the
+    untrusted-caller guards, the LLM endpoint, state directories and platform
+    facts. Blank string values read as unset, except ``api_key``.
+    """
+
+    # Credentials
+    captcha_api_key: str | None = _secret()
+    brave_api_key: str | None = _secret()
+    tavily_api_key: str | None = _secret()
+    serper_api_key: str | None = _secret()
+    serpapi_api_key: str | None = _secret()
+    exa_api_key: str | None = _secret()
+    searxng_username: str | None = _secret()
+    searxng_password: str | None = _secret()
+    openai_api_key: str | None = _secret()
+    anthropic_api_key: str | None = _secret()
+    proxy: str | None = _secret()
+    api_key: str | None = _secret()
+
+    # Guards
+    block_private_networks: Flag = False
+    block_page_scripts: Flag = False
+    search_strict_providers: Flag = False
+    search_public_fallback: Flag = False
+    captcha_fail_fast: Annotated[bool, BeforeValidator(_not_falsy)] = True
+
+    # Search
+    searxng_url: str | None = None
+    searxng_portcullis_credential: str | None = None
+
+    # LLM
+    llm_provider: str | None = None
+    llm_model: str | None = None
+    llm_base_url: str | None = None
+    ollama_host: str | None = None
+    openai_base_url: str | None = None
+
+    # Behaviour
+    captcha_timeout: int = 120
+    browser_close_timeout: Annotated[float, BeforeValidator(_non_negative)] = 3.0
+    renderer_budget: Annotated[float, BeforeValidator(_non_negative)] = 15.0
+    disable_dev_shm: Annotated[bool | None, BeforeValidator(_truthy)] = None
+    camoufox_libs: str | None = None
+    api_max_jobs: int = 3
+    api_job_ttl: int = 86_400
+    headers: str | None = None
+
+    # Directories
+    strategy_dir: str | None = None
+    metrics_dir: str | None = None
+
+    # Platform
+    playwright_browsers_path: str | None = None
+    localappdata: str | None = None
+    display: str | None = None
+    wayland_display: str | None = None
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: Any, info: Any) -> Any:
+        return None if value == "" and info.field_name != "api_key" else value
+
+    def explicit(self, name: str) -> Any:
+        """The value of ``name`` when the environment or store set it, else ``None``."""
+        return getattr(self, name) if name in self.model_fields_set else None
+
+
+def _env_name(field: str) -> str:
+    return _ENV_NAMES.get(field) or f"{_ENV_PREFIX}{field.upper()}"
 
 
 def config_path(path: str | Path | None = None) -> Path:
@@ -348,7 +461,7 @@ def config_path(path: str | Path | None = None) -> Path:
     """
     if path is not None:
         return Path(path).expanduser()
-    env_override = os.environ.get("SUPACRAWL_CONFIG_PATH")
+    env_override = os.environ.get(f"{_ENV_PREFIX}CONFIG_PATH")
     if env_override:
         return Path(env_override).expanduser()
     return _DEFAULT_CONFIG_PATH.expanduser()
@@ -371,15 +484,15 @@ def _read_stored(path: str | Path | None = None) -> dict[str, Any]:
         return {}
 
 
-def _env_overrides() -> dict[str, str]:
-    """Collect ``SUPACRAWL_<FIELD>`` environment overrides that are actually set.
+def _env_overrides(model: type[SupacrawlConfig] = SupacrawlConfig) -> dict[str, str]:
+    """Collect the environment values set for ``model``'s fields.
 
-    Only known config fields are read, and only when the variable is present, so
-    an unset variable falls through to the stored value or the model default.
+    Only known fields are read, and only when the variable is present, so an
+    unset variable falls through to the stored value or the model default.
     """
     overrides: dict[str, str] = {}
-    for name in SupacrawlConfig.model_fields:
-        value = os.environ.get(f"{_ENV_PREFIX}{name.upper()}")
+    for name in model.model_fields:
+        value = os.environ.get(_env_name(name))
         if value is not None:
             overrides[name] = value
     return overrides
@@ -398,6 +511,62 @@ def load_config(path: str | Path | None = None) -> SupacrawlConfig:
     """
     merged = {**_read_stored(path), **_env_overrides()}
     return SupacrawlConfig.model_validate(merged)
+
+
+def load_settings(path: str | Path | None = None) -> Settings:
+    """Resolve every setting: default < stored TOML < environment.
+
+    A value that fails validation is dropped with a warning and the default
+    stands. Credentials are only ever read from the environment.
+    """
+    stored = {k: v for k, v in _read_stored(path).items() if k in SupacrawlConfig.model_fields}
+    merged: dict[str, Any] = {**stored, **_env_overrides(Settings)}
+    while True:
+        try:
+            return Settings.model_validate(merged)
+        except ValidationError as exc:
+            bad = {str(e["loc"][0]) for e in exc.errors(include_input=False) if e["loc"]} & merged.keys()
+            if not bad:
+                raise
+            _LOGGER.warning("Ignoring invalid setting(s): %s", ", ".join(sorted(bad)))
+            merged = {k: v for k, v in merged.items() if k not in bad}
+
+
+_SNAPSHOT_ENV = tuple(sorted({_env_name(f) for f in Settings.model_fields} | {f"{_ENV_PREFIX}CONFIG_PATH"}))
+_resolved: tuple[tuple[Any, ...], Settings] | None = None
+
+
+def get_settings() -> Settings:
+    """The process's settings, re-resolved only when the environment or the store file changes."""
+    global _resolved
+    path = config_path()
+    try:
+        mtime: int | None = path.stat().st_mtime_ns
+    except OSError:
+        mtime = None
+    key = (path, mtime, *(os.environ.get(name) for name in _SNAPSHOT_ENV))
+    if _resolved is None or _resolved[0] != key:
+        _resolved = (key, load_settings(path))
+    return _resolved[1]
+
+
+def load_env_file(env_path: Path | None = None) -> None:
+    """Load ``KEY=value`` lines from a ``.env`` (the working directory's by default) into the environment.
+
+    A key already in the environment wins.
+    """
+    env_path = env_path or Path.cwd() / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = (part.strip() for part in line.split("=", 1))
+        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = value
 
 
 def stored_config(path: str | Path | None = None) -> SupacrawlConfig:

@@ -39,10 +39,6 @@ class TestConfiguration:
         """Settings should load with defaults."""
         settings = get_settings()
         assert settings.log_level == "INFO"
-        assert settings.timeout == 60000
-        assert settings.headless is True
-        assert settings.wait_until == "domcontentloaded"
-        assert settings.search_provider == "brave"
 
     def test_settings_validates_log_level(self):
         """Settings should validate log level."""
@@ -53,21 +49,6 @@ class TestConfiguration:
         """Settings should reject invalid log level."""
         with pytest.raises(ValueError, match="Invalid log level"):
             SupacrawlSettings(log_level="INVALID")
-
-    def test_settings_timeout_bounds(self):
-        """Settings should enforce timeout bounds."""
-        settings = SupacrawlSettings(timeout=60000)
-        assert settings.timeout == 60000
-
-    def test_settings_wait_until_validation(self):
-        """Settings should validate wait_until values."""
-        settings = SupacrawlSettings(wait_until="load")
-        assert settings.wait_until == "load"
-
-    def test_settings_rejects_invalid_wait_until(self):
-        """Settings should reject invalid wait_until values."""
-        with pytest.raises(ValueError, match="Invalid wait_until"):
-            SupacrawlSettings(wait_until="invalid")
 
     def test_settings_has_allowed_origins(self):
         """Settings should have allowed_origins for mcp-common compatibility."""

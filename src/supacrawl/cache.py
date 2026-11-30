@@ -7,12 +7,13 @@ Cache respects max_age parameter for cache freshness control.
 import hashlib
 import json
 import logging
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
+
+from supacrawl.config import get_settings
 
 LOGGER = logging.getLogger(__name__)
 
@@ -25,6 +26,12 @@ class CacheEntry(BaseModel):
     expires_at: str  # ISO format timestamp
     content_hash: str | None = None  # SHA256 of markdown content for change tracking
     response: dict[str, Any]  # Serialised ScrapeResult
+
+
+def default_cache_dir() -> Path:
+    """``SUPACRAWL_CACHE_DIR`` (``~`` expanded) when set, else ``~/.supacrawl/cache``."""
+    configured = get_settings().cache_dir
+    return Path(configured).expanduser() if configured else Path.home() / ".supacrawl" / "cache"
 
 
 class CacheManager:
@@ -44,8 +51,6 @@ class CacheManager:
             |-- a1b2c3d4.json  # Cached response (hash of URL)
     """
 
-    DEFAULT_CACHE_DIR = Path.home() / ".supacrawl" / "cache"
-
     def __init__(self, cache_dir: Path | None = None):
         """Initialise cache manager.
 
@@ -56,8 +61,7 @@ class CacheManager:
         if cache_dir:
             self.cache_dir = cache_dir
         else:
-            env_dir = os.environ.get("SUPACRAWL_CACHE_DIR")
-            self.cache_dir = Path(env_dir) if env_dir else self.DEFAULT_CACHE_DIR
+            self.cache_dir = default_cache_dir()
 
         self.pages_dir = self.cache_dir / "pages"
         self.index_path = self.cache_dir / "index.json"

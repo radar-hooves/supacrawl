@@ -1,9 +1,9 @@
 """LLM configuration management."""
 
-import os
 from dataclasses import dataclass
 from typing import Literal
 
+from supacrawl.config import get_settings
 from supacrawl.exceptions import ConfigurationError, generate_correlation_id
 
 type LLMProvider = Literal["ollama", "openai", "anthropic"]
@@ -78,11 +78,12 @@ def resolve_base_url(provider: LLMProvider) -> str:
     trailing ``/v1`` is dropped for ``openai``, since the client adds the
     versioned path itself and the OpenAI SDK's convention includes it.
     """
-    base_url = os.getenv("SUPACRAWL_LLM_BASE_URL") or ""
+    settings = get_settings()
+    base_url = settings.llm_base_url or ""
     if not base_url and provider == "ollama":
-        base_url = os.getenv("OLLAMA_HOST") or ""
+        base_url = settings.ollama_host or ""
     if not base_url and provider == "openai":
-        base_url = os.getenv("OPENAI_BASE_URL") or ""
+        base_url = settings.openai_base_url or ""
     base_url = (base_url or DEFAULT_BASE_URLS[provider]).rstrip("/")
     if provider == "openai":
         base_url = base_url.removesuffix("/v1")
@@ -102,8 +103,9 @@ def load_llm_config() -> LLMConfig:
     """
     correlation_id = generate_correlation_id()
 
-    provider_str = os.getenv("SUPACRAWL_LLM_PROVIDER")
-    model = os.getenv("SUPACRAWL_LLM_MODEL")
+    settings = get_settings()
+    provider_str = settings.llm_provider
+    model = settings.llm_model
 
     if not provider_str or not model:
         raise LLMNotConfiguredError(correlation_id=correlation_id)
@@ -123,9 +125,9 @@ def load_llm_config() -> LLMConfig:
     # API keys: Use provider-specific environment variables
     api_key: str | None = None
     if provider == "openai":
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = settings.openai_api_key
     elif provider == "anthropic":
-        api_key = os.getenv("ANTHROPIC_API_KEY")
+        api_key = settings.anthropic_api_key
 
     return LLMConfig(
         provider=provider,
