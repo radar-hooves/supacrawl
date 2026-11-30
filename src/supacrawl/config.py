@@ -383,7 +383,7 @@ class Settings(SupacrawlConfig):
     facts. Blank string values read as unset, except ``api_key``.
     """
 
-    # Credentials
+    # Credentials, and URLs or header lists that may carry one
     captcha_api_key: str | None = _secret()
     brave_api_key: str | None = _secret()
     tavily_api_key: str | None = _secret()
@@ -405,17 +405,18 @@ class Settings(SupacrawlConfig):
     captcha_fail_fast: Annotated[bool, BeforeValidator(_not_falsy)] = True
 
     # Search
-    searxng_url: str | None = None
+    searxng_url: str | None = _secret()
     searxng_portcullis_credential: str | None = None
 
     # LLM
     llm_provider: str | None = None
     llm_model: str | None = None
-    llm_base_url: str | None = None
-    ollama_host: str | None = None
-    openai_base_url: str | None = None
+    llm_base_url: str | None = _secret()
+    ollama_host: str | None = _secret()
+    openai_base_url: str | None = _secret()
 
     # Behaviour
+    search_rate_limit: float | None = Field(default=None, gt=0)
     captcha_timeout: int = 120
     browser_close_timeout: Annotated[float, BeforeValidator(_non_negative)] = 3.0
     renderer_budget: Annotated[float, BeforeValidator(_non_negative)] = 15.0
@@ -423,7 +424,7 @@ class Settings(SupacrawlConfig):
     camoufox_libs: str | None = None
     api_max_jobs: int = 3
     api_job_ttl: int = 86_400
-    headers: str | None = None
+    headers: str | None = _secret()
 
     # Directories
     strategy_dir: str | None = None
