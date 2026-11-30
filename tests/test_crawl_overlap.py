@@ -63,3 +63,28 @@ async def test_overlapping_crawls_keep_their_own_formats(tmp_path: Path) -> None
     assert dict(seen)["https://b.test/1"] == ["html"]
     assert list(dir_a.glob("*.md")) and not list(dir_a.glob("*.html"))
     assert list(dir_b.glob("*.html")) and not list(dir_b.glob("*.md"))
+
+
+@pytest.mark.asyncio
+async def test_crawl_concurrency_bounds_the_scrape_phase() -> None:
+    """The scrape phase runs `concurrency` pages at once, never more, and reports each page."""
+    urls = [f"https://a.test/{i}" for i in range(6)]
+    in_flight = peak = 0
+
+    async def fake_scrape(url: str, options: ScrapeOptions) -> ScrapeResult:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.02)
+        in_flight -= 1
+        return ScrapeResult(success=True, data=ScrapeData(metadata=ScrapeMetadata(source_url=url), markdown="md"))  # type: ignore[call-arg]
+
+    scrape = MagicMock()
+    scrape.scrape = fake_scrape
+    service = CrawlService(browser=MagicMock(), map_service=_map_service(urls), scrape_service=scrape)
+
+    events = [e async for e in service.crawl("https://a.test/", concurrency=3)]
+
+    assert peak == 3
+    assert sorted(e.url for e in events if e.type == "page") == urls
+    assert events[-1].type == "complete" and events[-1].completed == 6

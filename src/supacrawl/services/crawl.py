@@ -1,5 +1,6 @@
 """Crawl service for full-site scraping."""
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -10,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlparse
 
 from supacrawl.discovery.robots import RobotsConfig, fetch_robots, is_url_allowed
-from supacrawl.models import CrawlEvent, ScrapeData, ScrapeOptions
+from supacrawl.models import CrawlEvent, ScrapeData, ScrapeOptions, ScrapeResult
 from supacrawl.services.browser import BrowserManager
 from supacrawl.services.map import MapService
 from supacrawl.services.scrape import ScrapeService
@@ -473,44 +474,58 @@ class CrawlService:
             total=total,
         )
 
-        # Scrape each URL
+        # Scrape the pages `concurrency` at a time, reporting each as it finishes
         completed = 0
-        errors = []
         wants_change_tracking = "changeTracking" in formats
 
         # Track change statuses for crawl-level summary
         change_counts: dict[str, int] = {"new": 0, "same": 0, "changed": 0, "removed": 0}
 
-        for url_to_scrape in urls_to_scrape:
-            try:
-                # Map output formats to scrape formats
-                scrape_formats: list[str] = []
-                if "markdown" in formats or "json" in formats:
-                    scrape_formats.append("markdown")
-                if "html" in formats or "json" in formats:
-                    scrape_formats.append("html")
-                if wants_change_tracking:
-                    scrape_formats.append("changeTracking")
-                if not scrape_formats:
-                    scrape_formats = ["markdown"]
+        # Map output formats to scrape formats
+        scrape_formats: list[str] = []
+        if "markdown" in formats or "json" in formats:
+            scrape_formats.append("markdown")
+        if "html" in formats or "json" in formats:
+            scrape_formats.append("html")
+        if wants_change_tracking:
+            scrape_formats.append("changeTracking")
+        if not scrape_formats:
+            scrape_formats = ["markdown"]
 
-                # Apply same-origin scoping: only send custom headers to URLs
-                # whose origin matches the crawl's start URL.  External-origin
-                # URLs receive no custom headers to prevent auth header leakage.
-                scoped_headers = _scope_headers_to_origin(
-                    headers=headers,
-                    target_url=url_to_scrape,
-                    start_origin=start_origin,
-                )
+        semaphore = asyncio.Semaphore(max(1, concurrency))
 
-                # Courtesy throttle: wait out the per-host minimum gap (raised by
-                # any robots.txt Crawl-delay) before hitting the origin again.
-                await rate_limiter.acquire(url_to_scrape)
+        async def scrape_one(url_to_scrape: str) -> tuple[str, ScrapeResult | None, Exception | None]:
+            async with semaphore:
+                try:
+                    # Same-origin scoping: custom headers go only to URLs on the
+                    # crawl's start origin, never to external ones.
+                    scoped_headers = _scope_headers_to_origin(
+                        headers=headers,
+                        target_url=url_to_scrape,
+                        start_origin=start_origin,
+                    )
+                    # Courtesy throttle: wait out the per-host minimum gap (raised by
+                    # any robots.txt Crawl-delay) before hitting the origin again.
+                    await rate_limiter.acquire(url_to_scrape)
+                    page_options = options.model_copy(update={"formats": scrape_formats, "headers": scoped_headers})
+                    return url_to_scrape, await scrape_service.scrape(url_to_scrape, page_options), None
+                except Exception as e:
+                    return url_to_scrape, None, e
 
-                page_options = options.model_copy(update={"formats": scrape_formats, "headers": scoped_headers})
-                result = await scrape_service.scrape(url_to_scrape, page_options)
-
-                if result.success and result.data:
+        tasks = [asyncio.ensure_future(scrape_one(u)) for u in urls_to_scrape]
+        try:
+            for finished in asyncio.as_completed(tasks):
+                url_to_scrape, result, failure = await finished
+                if failure is not None:
+                    LOGGER.error(f"Scrape failed for {url_to_scrape}: {failure}")
+                    yield CrawlEvent(
+                        type="error",
+                        url=url_to_scrape,
+                        error=str(failure),
+                        completed=completed + 1,
+                        total=total,
+                    )
+                elif result is not None and result.success and result.data:
                     # Track change status
                     if result.data.change_tracking:
                         status = result.data.change_tracking.change_status
@@ -527,13 +542,12 @@ class CrawlService:
                         completed=completed + 1,
                         total=total,
                     )
-                else:
+                elif result is not None:
                     # Track "removed" if change tracking returned it
                     if result.data and result.data.change_tracking:
                         status = result.data.change_tracking.change_status
                         change_counts[status] = change_counts.get(status, 0) + 1
 
-                    errors.append(f"{url_to_scrape}: {result.error}")
                     yield CrawlEvent(
                         type="error",
                         url=url_to_scrape,
@@ -542,24 +556,16 @@ class CrawlService:
                         total=total,
                     )
 
-            except Exception as e:
-                errors.append(f"{url_to_scrape}: {e!s}")
-                LOGGER.error(f"Scrape failed for {url_to_scrape}: {e}")
+                completed += 1
+
                 yield CrawlEvent(
-                    type="error",
-                    url=url_to_scrape,
-                    error=str(e),
-                    completed=completed + 1,
+                    type="progress",
+                    completed=completed,
                     total=total,
                 )
-
-            completed += 1
-
-            yield CrawlEvent(
-                type="progress",
-                completed=completed,
-                total=total,
-            )
+        finally:
+            for task in tasks:
+                task.cancel()
 
         # Build change summary if tracking was active
         change_summary = None
