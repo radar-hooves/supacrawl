@@ -197,3 +197,26 @@ class TestOtherFailurePaths:
         assert overlaid.quality is not None
         assert overlaid.quality.suggestion is not None
         assert "Pricing" in overlaid.quality.suggestion
+
+
+class TestALaunchFailureIsInfrastructure:
+    @pytest.mark.asyncio
+    async def test_a_browser_that_cannot_launch_is_not_reported_as_an_empty_page(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A launch that stalls or finds no executable read as EMPTY with a "larger wait_for" hint."""
+        from supacrawl.services.browser import BrowserManager
+
+        async def cannot_launch(self: BrowserManager) -> None:
+            raise RuntimeError("BrowserType.launch: Timeout 180000ms exceeded. Executable doesn't exist")
+
+        monkeypatch.setattr(BrowserManager, "_start_playwright", cannot_launch)
+        service = ScrapeService(browser=BrowserManager(engine="playwright"))
+        result = await service.scrape("https://example.com/", ScrapeOptions(http_first=False, escalate=False))
+
+        assert result.success is False
+        assert result.quality is not None
+        assert result.quality.verdict is QualityVerdict.INFRASTRUCTURE
+        assert result.error is not None
+        assert "wait_for" not in result.error
+        assert "higher timeout" not in result.error

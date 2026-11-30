@@ -9,6 +9,7 @@ verdict is honest (not a confident liar, the supacrawl#158 class) lives in
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -47,7 +48,7 @@ class TestEngineAvailability:
 
     def test_package_present_but_binary_missing_is_reported(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: False)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: False)
         verdict = engine_availability("patchright")
         assert verdict["installed"] is True
         assert verdict["available"] is False
@@ -60,7 +61,7 @@ class TestEngineAvailability:
 
     def test_a_fully_present_engine_is_available(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: True)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: True)
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: True)
         for engine in ("playwright", "patchright", "camoufox"):
             verdict = engine_availability(engine)
@@ -105,3 +106,37 @@ class TestDiagnoseEngines:
         assert set(engines) == {"playwright", "patchright", "camoufox"}
         for verdict in engines.values():
             assert set(verdict) >= {"installed", "available", "reason"}
+
+
+def test_checking_camoufox_never_downloads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check for Camoufox must not fetch the browser: the default ``download_if_missing=True`` did."""
+    import camoufox.pkgman as pkgman
+
+    asked: list[bool] = []
+
+    def fake_camoufox_path(download_if_missing: bool = True) -> Path:
+        asked.append(download_if_missing)
+        if download_if_missing:
+            raise AssertionError("the availability check downloaded Camoufox")
+        raise pkgman.CamoufoxNotInstalled("absent")
+
+    monkeypatch.setattr(pkgman, "camoufox_path", fake_camoufox_path)
+    assert browser_mod._camoufox_browser_installed() is False
+    assert asked == [False]
+
+
+def test_chromium_check_requires_the_revision_the_engine_launches(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Patchright pins a different Chromium revision from Playwright; the other's build does not launch it."""
+    playwright_rev = browser_mod._chromium_revision("playwright")
+    patchright_rev = browser_mod._chromium_revision("patchright")
+    assert playwright_rev and patchright_rev and playwright_rev != patchright_rev
+
+    build = tmp_path / f"chromium-{playwright_rev}"
+    build.mkdir()
+    (build / "chrome").write_text("x")
+    monkeypatch.setattr(browser_mod, "_playwright_browsers_dir", lambda: tmp_path)
+
+    assert browser_mod._chromium_browser_installed("playwright") is True
+    assert browser_mod._chromium_browser_installed("patchright") is False

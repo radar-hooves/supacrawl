@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Request
 from supacrawl.api.auth import get_api_key
 from supacrawl.api.dependencies import get_crawl_service
 from supacrawl.api.jobs import JobStatus, JobStore, MaxJobsExceededError
-from supacrawl.api.models.common import ErrorResponse
+from supacrawl.api.models.common import ApiError
 from supacrawl.api.models.crawl import (
     CrawlCreateResponse,
     CrawlRequest,
@@ -150,14 +150,14 @@ async def crawl_create(
     request: Request,
     crawl_service: CrawlService = Depends(get_crawl_service),
     _api_key: str | None = Depends(get_api_key),
-) -> CrawlCreateResponse | ErrorResponse:
+) -> CrawlCreateResponse:
     """Start an async crawl job and return its ID."""
     job_store = _get_job_store(request)
 
     try:
         job = job_store.create_job(total=0)
     except MaxJobsExceededError as exc:
-        return ErrorResponse(error=str(exc))
+        raise ApiError(429, str(exc)) from exc
 
     kwargs = _build_crawl_kwargs(req)
     task = asyncio.create_task(_run_crawl(job.id, job_store, crawl_service, kwargs))
@@ -172,14 +172,14 @@ async def crawl_status(
     request: Request,
     offset: int = 0,
     _api_key: str | None = Depends(get_api_key),
-) -> CrawlStatusResponse | ErrorResponse:
+) -> CrawlStatusResponse:
     """Return the status of a crawl job with paginated data."""
     job_store = _get_job_store(request)
     base_url = str(request.url).split("?")[0]
     result = job_store.get_job(job_id, offset=offset, base_url=base_url)
 
     if result is None:
-        return ErrorResponse(error=f"Job {job_id} not found")
+        raise ApiError(404, f"Job {job_id} not found")
 
     return CrawlStatusResponse(
         status=result["status"],
@@ -196,13 +196,13 @@ async def crawl_cancel(
     job_id: str,
     request: Request,
     _api_key: str | None = Depends(get_api_key),
-) -> CrawlStatusResponse | ErrorResponse:
+) -> CrawlStatusResponse:
     """Cancel a running crawl job."""
     job_store = _get_job_store(request)
     job = job_store.cancel_job(job_id)
 
     if job is None:
-        return ErrorResponse(error=f"Job {job_id} not found")
+        raise ApiError(404, f"Job {job_id} not found")
 
     return CrawlStatusResponse(
         status=job.status.value,

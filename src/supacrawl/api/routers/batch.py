@@ -17,7 +17,7 @@ from supacrawl.api.models.batch import (
     BatchScrapeRequest,
     BatchScrapeStatusResponse,
 )
-from supacrawl.api.models.common import ErrorResponse
+from supacrawl.api.models.common import ApiError
 from supacrawl.api.models.scrape import ScrapeRequest
 from supacrawl.api.routers.scrape import _build_service_kwargs, _scrape_result_to_response
 from supacrawl.models import ScrapeOptions
@@ -146,14 +146,14 @@ async def batch_scrape_create(
     request: Request,
     scrape_service: ScrapeService = Depends(get_scrape_service),
     _api_key: str | None = Depends(get_api_key),
-) -> BatchScrapeCreateResponse | ErrorResponse:
+) -> BatchScrapeCreateResponse:
     """Start an async batch scrape job and return its ID."""
     job_store = _get_job_store(request)
 
     try:
         job = job_store.create_job(total=len(req.urls))
     except MaxJobsExceededError as exc:
-        return ErrorResponse(error=str(exc))
+        raise ApiError(429, str(exc)) from exc
 
     task = asyncio.create_task(_run_batch_scrape(job.id, job_store, scrape_service, req))
     job_store.set_task(job.id, task)
@@ -167,14 +167,14 @@ async def batch_scrape_status(
     request: Request,
     offset: int = 0,
     _api_key: str | None = Depends(get_api_key),
-) -> BatchScrapeStatusResponse | ErrorResponse:
+) -> BatchScrapeStatusResponse:
     """Return the status of a batch scrape job with paginated data."""
     job_store = _get_job_store(request)
     base_url = str(request.url).split("?")[0]
     result = job_store.get_job(job_id, offset=offset, base_url=base_url)
 
     if result is None:
-        return ErrorResponse(error=f"Job {job_id} not found")
+        raise ApiError(404, f"Job {job_id} not found")
 
     return BatchScrapeStatusResponse(
         status=result["status"],

@@ -69,3 +69,12 @@ def test_search_forwards_scrape_options(client: TestClient, mock_search_service:
     opts = mock_search_service.search.call_args.kwargs["scrape_options"]
     assert opts.formats == ["html"]
     assert opts.only_main_content is False
+
+
+def test_a_validation_error_names_the_field_and_leaks_no_path_or_input(client: TestClient) -> None:
+    resp = client.post("/scrape", json={"formats": ["markdown"], "headers": {"Authorization": "Bearer s3cret"}})
+    assert resp.status_code == 400
+    error = resp.json()["error"]
+    assert "body.url" in error
+    assert "File " not in error
+    assert "s3cret" not in error

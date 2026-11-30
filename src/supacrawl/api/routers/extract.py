@@ -11,14 +11,16 @@ from fastapi import APIRouter, Depends, Request
 from supacrawl.api.auth import get_api_key
 from supacrawl.api.dependencies import get_extract_service
 from supacrawl.api.jobs import JobStatus, JobStore, MaxJobsExceededError
-from supacrawl.api.models.common import ErrorResponse
+from supacrawl.api.models.common import ApiError
 from supacrawl.api.models.extract import (
     ExtractCreateResponse,
     ExtractRequest,
     ExtractStatusResponse,
 )
+from supacrawl.api.routers.scrape import _build_service_kwargs
 from supacrawl.exceptions import ValidationError
 from supacrawl.llm.schema import schema_validator
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.extract import ExtractService
 
 logger = logging.getLogger(__name__)
@@ -34,11 +36,13 @@ def _get_job_store(request: Request) -> JobStore:
 
 def _build_extract_kwargs(req: ExtractRequest) -> dict[str, Any]:
     """Translate a v2 extract request into kwargs for ``ExtractService.extract()``."""
-    return {
-        "urls": req.urls,
-        "prompt": req.prompt,
-        "schema": req.schema_,
-    }
+    kwargs: dict[str, Any] = {"urls": req.urls, "prompt": req.prompt, "schema": req.schema_}
+    if req.scrape_options is not None:
+        # Extraction reads the page as markdown whatever formats the caller listed
+        options = _build_service_kwargs(req.scrape_options)
+        options.pop("formats", None)
+        kwargs["scrape_options"] = ScrapeOptions(**options)
+    return kwargs
 
 
 async def _run_extract(
@@ -90,7 +94,7 @@ async def extract_create(
     request: Request,
     extract_service: ExtractService = Depends(get_extract_service),
     _api_key: str | None = Depends(get_api_key),
-) -> ExtractCreateResponse | ErrorResponse:
+) -> ExtractCreateResponse:
     """Start an async extract job and return its ID."""
     job_store = _get_job_store(request)
 
@@ -99,12 +103,12 @@ async def extract_create(
         try:
             schema_validator(req.schema_)
         except ValidationError as exc:
-            return ErrorResponse(error=exc.message)
+            raise ApiError(400, exc.message) from exc
 
     try:
         job = job_store.create_job(total=0)
     except MaxJobsExceededError as exc:
-        return ErrorResponse(error=str(exc))
+        raise ApiError(429, str(exc)) from exc
 
     kwargs = _build_extract_kwargs(req)
     task = asyncio.create_task(_run_extract(job.id, job_store, extract_service, kwargs))
@@ -118,13 +122,13 @@ async def extract_status(
     job_id: str,
     request: Request,
     _api_key: str | None = Depends(get_api_key),
-) -> ExtractStatusResponse | ErrorResponse:
+) -> ExtractStatusResponse:
     """Return the status of an extract job."""
     job_store = _get_job_store(request)
     job = job_store._jobs.get(job_id)
 
     if job is None:
-        return ErrorResponse(error=f"Job {job_id} not found")
+        raise ApiError(404, f"Job {job_id} not found")
 
     return ExtractStatusResponse(
         status=job.status.value,

@@ -35,7 +35,7 @@ class PageScrape:
         self.markdown = markdown
         self.calls = 0
 
-    async def scrape(self, url: str, **kwargs: Any) -> ScrapeResult:
+    async def scrape(self, url: str, options: Any = None) -> ScrapeResult:
         self.calls += 1
         return ScrapeResult(
             success=True,

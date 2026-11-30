@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -44,24 +44,48 @@ class TestTeamCreditUsage:
 # --- GET /supacrawl/health -------------------------------------------------
 
 
+def _services(**overrides: Any) -> MagicMock:
+    services = MagicMock()
+    status = {"browser": True, "scrape": True, "crawl": True, "map": True, "search": True}
+    status.update(overrides.pop("status", {}))
+    services.get_service_status.return_value = status
+    services.browser_manager.has_launched = overrides.get("launched", True)
+    services.browser_manager.is_alive = overrides.get("alive", True)
+    return services
+
+
 class TestHealth:
-    """Health endpoint; no auth required."""
+    """Health endpoint; no auth required, and it reports what the services are."""
 
-    def test_returns_200(self, client: TestClient) -> None:
-        resp = client.get("/supacrawl/health")
+    def _get(self, app: FastAPI, client: TestClient, **overrides: Any) -> Any:
+        app.dependency_overrides[get_services] = lambda: _services(**overrides)
+        return client.get("/supacrawl/health")
+
+    def test_healthy(self, app: FastAPI, client: TestClient) -> None:
+        resp = self._get(app, client)
+        data = resp.json()
         assert resp.status_code == 200
-
-    def test_response_shape(self, client: TestClient) -> None:
-        data = client.get("/supacrawl/health").json()
         assert data["success"] is True
-        assert "version" in data
         assert data["status"] == "healthy"
+        assert "version" in data
         assert "uptime_seconds" in data
 
-    def test_no_auth_required(self, client: TestClient) -> None:
+    def test_a_dead_launched_browser_is_degraded_503(self, app: FastAPI, client: TestClient) -> None:
+        resp = self._get(app, client, alive=False)
+        assert resp.status_code == 503
+        assert resp.json()["status"] == "degraded"
+        assert resp.json()["success"] is False
+
+    def test_a_browser_not_yet_launched_is_healthy(self, app: FastAPI, client: TestClient) -> None:
+        assert self._get(app, client, alive=False, launched=False).status_code == 200
+
+    def test_a_missing_service_is_degraded_503(self, app: FastAPI, client: TestClient) -> None:
+        assert self._get(app, client, status={"search": False}).status_code == 503
+
+    def test_no_auth_required(self, app: FastAPI, client: TestClient) -> None:
         """Health must succeed even when an API key is configured."""
-        with patch.dict("os.environ", {"SUPACRAWL_API_KEY": "secret"}):
-            resp = client.get("/supacrawl/health")
+        with patch.dict("os.environ", {"SUPACRAWL_API_KEY": "<redacted>"}):
+            resp = self._get(app, client)
         assert resp.status_code == 200
 
 

@@ -17,6 +17,7 @@ from supacrawl.api.dependencies import (
     get_search_service,
 )
 from supacrawl.api.jobs import JobStore
+from supacrawl.exceptions import ProviderError
 from supacrawl.models import ExtractResult, ExtractResultItem
 from supacrawl.services.extract import ExtractService
 
@@ -113,10 +114,17 @@ class TestExtractCreate:
             json={"urls": ["https://example.com"], "schema": {"type": "object", "properties": {"x": {"type": 7}}}},
         )
 
+        assert resp.status_code == 400
         body = resp.json()
         assert body["success"] is False
         assert "not valid JSON Schema" in body["error"]
         mock_extract_service.extract.assert_not_called()
+
+    def test_a_full_job_store_answers_429(self, extract_client: TestClient, extract_app: FastAPI) -> None:
+        extract_app.state.job_store._max_jobs = 0
+        resp = extract_client.post("/extract", json={"urls": ["https://example.com"]})
+        assert resp.status_code == 429
+        assert resp.json()["success"] is False
 
     def test_missing_urls_returns_400(self, extract_client: TestClient) -> None:
         resp = extract_client.post("/extract", json={})
@@ -151,7 +159,7 @@ class TestExtractStatus:
 
     def test_job_not_found(self, extract_client: TestClient) -> None:
         resp = extract_client.get("/extract/nonexistent")
-        assert resp.status_code == 200
+        assert resp.status_code == 404
         body = resp.json()
         assert body["success"] is False
         assert "not found" in body["error"]
@@ -219,3 +227,31 @@ class TestExtractErrorHandling:
         body = get_resp.json()
         assert body["status"] == "failed"
         assert body["error"] == "Internal error during extraction"
+
+
+def test_scrape_options_reach_the_extract_service(extract_client: TestClient, mock_extract_service: AsyncMock) -> None:
+    resp = extract_client.post(
+        "/extract",
+        json={
+            "urls": ["https://example.com"],
+            "scrapeOptions": {"waitFor": 500, "timeout": 9000, "includeTags": ["main"], "formats": ["html"]},
+        },
+    )
+    assert resp.status_code == 200
+    _wait_for_tasks()
+    options = mock_extract_service.extract.call_args.kwargs["scrape_options"]
+    assert (options.wait_for, options.timeout, options.include_tags) == (500, 9000, ["main"])
+    assert options.formats == ["markdown"]
+
+
+async def test_extract_service_fetches_each_page_with_the_given_options() -> None:
+    from supacrawl.models import ScrapeOptions
+
+    scrape = AsyncMock()
+    scrape.scrape.return_value = type("R", (), {"success": False, "data": None, "error": "stop"})()
+    options = ScrapeOptions(wait_for=500)
+    service = ExtractService(scrape_service=scrape)
+    service._llm_client = AsyncMock()
+    with pytest.raises(ProviderError):
+        await service.extract_page("https://example.com", scrape_options=options)
+    scrape.scrape.assert_awaited_once_with("https://example.com", options)

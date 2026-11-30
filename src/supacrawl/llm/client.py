@@ -114,10 +114,13 @@ class LLMClient:
         return self._ollama_client
 
     async def close(self) -> None:
-        """Close HTTP client."""
+        """Close the HTTP and Ollama clients."""
         if self._http_client:
             await self._http_client.aclose()
             self._http_client = None
+        if self._ollama_client:
+            await self._ollama_client.close()
+            self._ollama_client = None
 
     async def chat(
         self,

@@ -108,6 +108,12 @@ class TestBatchScrapeCreate:
         assert "id" in body
         assert isinstance(body["id"], str)
 
+    def test_a_full_job_store_answers_429(self, batch_client: TestClient, batch_app: FastAPI) -> None:
+        batch_app.state.job_store._max_jobs = 0
+        resp = batch_client.post("/batch/scrape", json={"urls": ["https://example.com"]})
+        assert resp.status_code == 429
+        assert resp.json()["success"] is False
+
     def test_missing_urls_returns_400(self, batch_client: TestClient) -> None:
         resp = batch_client.post("/batch/scrape", json={})
         assert resp.status_code == 400
@@ -129,7 +135,7 @@ class TestBatchScrapeStatus:
 
     def test_job_not_found(self, batch_client: TestClient) -> None:
         resp = batch_client.get("/batch/scrape/nonexistent")
-        assert resp.status_code == 200
+        assert resp.status_code == 404
         body = resp.json()
         assert body["success"] is False
         assert "not found" in body["error"]
