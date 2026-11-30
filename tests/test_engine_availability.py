@@ -9,6 +9,7 @@ verdict is honest (not a confident liar, the supacrawl#158 class) lives in
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -105,3 +106,20 @@ class TestDiagnoseEngines:
         assert set(engines) == {"playwright", "patchright", "camoufox"}
         for verdict in engines.values():
             assert set(verdict) >= {"installed", "available", "reason"}
+
+
+def test_checking_camoufox_never_downloads_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check for Camoufox must not fetch the browser: the default ``download_if_missing=True`` did."""
+    import camoufox.pkgman as pkgman
+
+    asked: list[bool] = []
+
+    def fake_camoufox_path(download_if_missing: bool = True) -> Path:
+        asked.append(download_if_missing)
+        if download_if_missing:
+            raise AssertionError("the availability check downloaded Camoufox")
+        raise pkgman.CamoufoxNotInstalled("absent")
+
+    monkeypatch.setattr(pkgman, "camoufox_path", fake_camoufox_path)
+    assert browser_mod._camoufox_browser_installed() is False
+    assert asked == [False]

@@ -487,9 +487,10 @@ def _chromium_browser_installed() -> bool:
 def _camoufox_browser_installed() -> bool:
     """Whether Camoufox's Firefox build has been fetched, without launching it."""
     try:
-        from camoufox.pkgman import launch_path
+        from camoufox.pkgman import camoufox_path, launch_path
 
-        launch_path()  # raises CamoufoxNotInstalled when the binary is absent
+        # Both raise CamoufoxNotInstalled when the binary is absent; a check never downloads it.
+        launch_path(camoufox_path(download_if_missing=False))
         return True
     except Exception:
         return False
