@@ -191,7 +191,7 @@ class TestEscalationAvailabilityGating:
         # Package present, browser binary absent — the binary-aware check the gate
         # now uses must report the engine unusable.
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: False)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: False)
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: False)
 
         assert scrape_mod._engine_available("patchright") is False
@@ -218,7 +218,7 @@ class TestEscalationAvailabilityGating:
 
         # Both packages import fine; neither browser binary is fetched.
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: False)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: False)
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: False)
 
         # playwright exhausted -> nothing stronger can launch, so the ladder ends.
@@ -249,7 +249,7 @@ class TestEscalationAvailabilityGating:
         from supacrawl.services import scrape as scrape_mod
 
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: True)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: True)
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: True)
 
         first = scrape_mod._next_escalation(
@@ -269,7 +269,7 @@ class TestEscalationAvailabilityGating:
         from supacrawl.services import scrape as scrape_mod
 
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: True)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: True)
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: False)
 
         first = scrape_mod._next_escalation(
