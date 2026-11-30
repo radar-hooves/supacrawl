@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
 from click.testing import CliRunner
 
 from supacrawl.cli import app
-from supacrawl.mcp.tools.health import _get_browser_config
 from supacrawl.services.browser import BrowserManager
 
 
@@ -53,6 +53,9 @@ def test_crawl_honours_cache_dir_env(monkeypatch, tmp_path):
 
 
 def test_health_reports_what_the_services_run_on(monkeypatch, tmp_path):
+    pytest.importorskip("mcp_common")
+    from supacrawl.mcp.tools.health import _get_browser_config
+
     store = tmp_path / "config.toml"
     store.write_text('timeout = 5000\nlocale = "de-DE"\n')
     monkeypatch.setenv("SUPACRAWL_CONFIG_PATH", str(store))

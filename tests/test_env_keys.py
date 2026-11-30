@@ -117,6 +117,7 @@ def test_llm_resource_and_availability_read_the_same_keys(monkeypatch):
 
 
 def test_health_llm_report(monkeypatch):
+    pytest.importorskip("mcp_common")
     from supacrawl.mcp.tools.health import _get_llm_config
 
     monkeypatch.delenv("SUPACRAWL_LLM_PROVIDER", raising=False)
