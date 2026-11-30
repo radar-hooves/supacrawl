@@ -17,8 +17,10 @@ from supacrawl.api.models.extract import (
     ExtractRequest,
     ExtractStatusResponse,
 )
+from supacrawl.api.routers.scrape import _build_service_kwargs
 from supacrawl.exceptions import ValidationError
 from supacrawl.llm.schema import schema_validator
+from supacrawl.models import ScrapeOptions
 from supacrawl.services.extract import ExtractService
 
 logger = logging.getLogger(__name__)
@@ -34,11 +36,13 @@ def _get_job_store(request: Request) -> JobStore:
 
 def _build_extract_kwargs(req: ExtractRequest) -> dict[str, Any]:
     """Translate a v2 extract request into kwargs for ``ExtractService.extract()``."""
-    return {
-        "urls": req.urls,
-        "prompt": req.prompt,
-        "schema": req.schema_,
-    }
+    kwargs: dict[str, Any] = {"urls": req.urls, "prompt": req.prompt, "schema": req.schema_}
+    if req.scrape_options is not None:
+        # Extraction reads the page as markdown whatever formats the caller listed
+        options = _build_service_kwargs(req.scrape_options)
+        options.pop("formats", None)
+        kwargs["scrape_options"] = ScrapeOptions(**options)
+    return kwargs
 
 
 async def _run_extract(

@@ -13,7 +13,7 @@ from supacrawl.exceptions import ProviderError, generate_correlation_id
 from supacrawl.llm import LLMClient, load_llm_config
 from supacrawl.llm.client import clip_content
 from supacrawl.llm.schema import schema_validator
-from supacrawl.models import ExtractResult, ExtractResultItem
+from supacrawl.models import ExtractResult, ExtractResultItem, ScrapeOptions
 from supacrawl.utils import log_with_correlation
 
 if TYPE_CHECKING:
@@ -80,6 +80,7 @@ class ExtractService:
         prompt: str | None = None,
         schema: dict[str, Any] | None = None,
         allow_external_links: bool = False,
+        scrape_options: ScrapeOptions | None = None,
     ) -> ExtractResult:
         """
         Extract structured data from URLs using LLM.
@@ -89,6 +90,7 @@ class ExtractService:
             prompt: Custom extraction prompt.
             schema: JSON schema each URL's data must conform to.
             allow_external_links: Follow and extract from external links.
+            scrape_options: Options for fetching each page (the page is read as markdown).
 
         Returns:
             ExtractResult with extracted data for each URL; a URL whose page
@@ -115,7 +117,7 @@ class ExtractService:
 
         for url in urls:
             try:
-                data = await self.extract_one(url, prompt, schema)
+                data = await self.extract_one(url, prompt, schema, scrape_options)
                 results.append(ExtractResultItem(url=url, success=True, data=data))
             except Exception as e:
                 log_with_correlation(
@@ -143,9 +145,10 @@ class ExtractService:
         url: str,
         prompt: str | None = None,
         schema: dict[str, Any] | None = None,
+        scrape_options: ScrapeOptions | None = None,
     ) -> dict[str, Any]:
         """Extract from one URL; see :meth:`extract_page` for what it raises."""
-        data, _ = await self.extract_page(url, prompt, schema)
+        data, _ = await self.extract_page(url, prompt, schema, scrape_options)
         return data
 
     async def extract_page(
@@ -153,6 +156,7 @@ class ExtractService:
         url: str,
         prompt: str | None = None,
         schema: dict[str, Any] | None = None,
+        scrape_options: ScrapeOptions | None = None,
     ) -> tuple[dict[str, Any], dict[str, int | str] | None]:
         """
         Extract from one URL, returning ``(data, truncation)``.
@@ -173,7 +177,7 @@ class ExtractService:
             schema_validator(schema)
         client = await self._get_llm_client()
 
-        scrape_result = await self._scrape_service.scrape(url)
+        scrape_result = await self._scrape_service.scrape(url, scrape_options)
         if not scrape_result.success or not scrape_result.data:
             raise ProviderError(scrape_result.error or "Failed to scrape page", provider="scrape")
 

@@ -148,7 +148,7 @@ class TestExtractTools:
         # First URL succeeds (uses default mock), second raises
         call_count = 0
 
-        async def scrape_side_effect(url, **kwargs):
+        async def scrape_side_effect(url, options=None):
             nonlocal call_count
             call_count += 1
             if call_count == 1:
