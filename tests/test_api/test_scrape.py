@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
+import pytest
 from fastapi.testclient import TestClient
 
 from supacrawl.models import (
@@ -198,3 +199,10 @@ class TestScrapeQualityOnTheEnvelope:
 
         assert body["quality"]["verdict"] == "ok"
         assert body["quality"]["score"] == 91
+
+
+@pytest.mark.parametrize("prefix", ["/v1", "/v2"])
+def test_firecrawl_clients_reach_the_versioned_paths(client: TestClient, prefix: str) -> None:
+    assert client.post(f"{prefix}/scrape", json={"url": "https://example.com"}).status_code == 200
+    assert client.get(f"{prefix}/team/credit-usage").status_code == 200
+    assert client.post(f"{prefix}/map", json={}).status_code == 400

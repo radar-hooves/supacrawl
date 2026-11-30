@@ -47,6 +47,8 @@ curl http://localhost:8308/scrape \
 
 ## Endpoints
 
+Every Firecrawl endpoint (`/scrape`, `/map`, `/search`, `/crawl`, `/extract`, `/batch/scrape`, `/team/credit-usage`) is served at the bare path, under `/v1` and under `/v2`, so a Firecrawl client works with only its base URL changed. The native `/supacrawl/...` endpoints are unprefixed.
+
 ### POST /scrape
 
 Scrape a single URL synchronously. Returns scraped content in the requested formats.

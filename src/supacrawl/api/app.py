@@ -110,13 +110,18 @@ def create_app() -> FastAPI:
     from supacrawl.api.routers.supacrawl import router as supacrawl_router
     from supacrawl.api.routers.team import router as team_router
 
-    app.include_router(scrape_router)
-    app.include_router(map_router)
-    app.include_router(search_router)
-    app.include_router(crawl_router)
-    app.include_router(extract_router)
-    app.include_router(batch_router)
-    app.include_router(team_router)
+    # Firecrawl clients call /v1/... or /v2/...; the bare paths stay for existing callers
+    for prefix in ("", "/v1", "/v2"):
+        for firecrawl_router in (
+            scrape_router,
+            map_router,
+            search_router,
+            crawl_router,
+            extract_router,
+            batch_router,
+            team_router,
+        ):
+            app.include_router(firecrawl_router, prefix=prefix, include_in_schema=prefix == "")
     # supacrawl router: /health has no auth dependency on the endpoint itself
     app.include_router(supacrawl_router)
 
