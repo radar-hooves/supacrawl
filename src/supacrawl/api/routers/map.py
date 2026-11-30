@@ -36,7 +36,6 @@ async def map_url(
             sitemap=req.sitemap,
             include_subdomains=req.include_subdomains,
             ignore_query_params=req.ignore_query_parameters,
-            ignore_cache=req.ignore_cache,
         ):
             if event.type == "complete" and event.result is not None:
                 links = [

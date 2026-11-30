@@ -29,7 +29,7 @@ class MapRequest(BaseModel):
     sitemap: Literal["skip", "include", "only"] = "include"
     include_subdomains: bool = False
     ignore_query_parameters: bool = False
-    ignore_cache: bool = False
+    ignore_cache: bool = False  # accepted for Firecrawl compatibility; map always fetches fresh
     timeout: int = 30000
     location: dict[str, Any] | None = None
 

@@ -96,12 +96,6 @@ from supacrawl.cli._common import app, parse_header_string, parse_headers_env
     help="Browser engine. playwright=default, patchright=Tier 2 stealth (requires supacrawl[stealth]), camoufox=Tier 3 for Akamai (requires supacrawl[camoufox]). Overrides --stealth.",
 )
 @click.option(
-    "--ignore-cache",
-    is_flag=True,
-    default=False,
-    help="Bypass cached results and perform fresh URL discovery.",
-)
-@click.option(
     "--header",
     "-H",
     "headers",
@@ -128,7 +122,6 @@ def map_cmd(
     concurrency: int,
     wait_until: str | None,
     engine: str | None,
-    ignore_cache: bool,
     headers: tuple[str, ...],
 ) -> None:
     """Map a website to discover all URLs.
@@ -173,7 +166,6 @@ def map_cmd(
             include_subdomains=include_subdomains,
             search=search,
             ignore_query_params=ignore_query_params,
-            ignore_cache=ignore_cache,
         ):
             if event.type == "complete":
                 result = event.result

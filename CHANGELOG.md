@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - The `supacrawl agent` command and `AgentService` (untested, never requested since the first release; over MCP the calling model is the agent). Use `search`, `scrape` and `llm-extract`.
 - `GET /supacrawl/config/schema` on the REST server: nothing called it. `supacrawl config schema` and `GET /supacrawl/config` remain.
+- The `ignore_cache` MCP map parameter, the `--ignore-cache` map flag and the `ignore_cache` argument of `MapService.map`: map has no cache, so they did nothing. REST `ignoreCache` is still accepted for Firecrawl compatibility and has no effect.
 
 ### Fixed
 

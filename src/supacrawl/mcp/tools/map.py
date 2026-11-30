@@ -36,7 +36,6 @@ async def supacrawl_map(
         ),
     ] = False,
     allow_external_links: Annotated[bool, Field(description="Follow and include links to external domains")] = False,
-    ignore_cache: Annotated[bool, Field(description="Bypass cached results and perform fresh URL discovery")] = False,
     headers: Annotated[
         dict[str, str] | None,
         Field(
@@ -84,7 +83,6 @@ async def supacrawl_map(
         ignore_query_params: Remove query parameters from URLs for deduplication
             (e.g., treat /page?utm_source=x and /page as the same URL)
         allow_external_links: Follow and include links to external domains
-        ignore_cache: Bypass cached results and perform fresh URL discovery
         headers: Custom HTTP headers sent with every request (e.g.
             {"Authorization": "Bearer token"}). Only header KEYS are logged;
             values are never persisted or written to logs.
@@ -139,7 +137,6 @@ async def supacrawl_map(
             search=search,
             ignore_query_params=ignore_query_params,
             allow_external_links=allow_external_links,
-            ignore_cache=ignore_cache,
             headers=headers,
         )
 

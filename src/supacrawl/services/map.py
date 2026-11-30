@@ -95,7 +95,6 @@ class MapService:
         search: str | None = None,
         ignore_query_params: bool = False,
         allow_external_links: bool = False,
-        ignore_cache: bool = False,
         headers: dict[str, str] | None = None,
     ) -> AsyncGenerator[MapEvent]:
         """Map a website and discover URLs, yielding progress events.
@@ -109,7 +108,6 @@ class MapService:
             search: Filter URLs containing this text
             ignore_query_params: Remove query params from URLs
             allow_external_links: Follow links to external domains
-            ignore_cache: When True, bypass cached results and perform fresh discovery
             headers: Custom HTTP headers for this call; overrides instance headers when
                 provided. Only header KEYS are logged; values are never persisted.
 
@@ -266,7 +264,6 @@ class MapService:
         search: str | None = None,
         ignore_query_params: bool = False,
         allow_external_links: bool = False,
-        ignore_cache: bool = False,
         headers: dict[str, str] | None = None,
     ) -> MapResult:
         """Map a website and return the final result (no streaming).
@@ -284,7 +281,6 @@ class MapService:
             search: Filter URLs containing this text
             ignore_query_params: Remove query params from URLs
             allow_external_links: Follow links to external domains
-            ignore_cache: When True, bypass cached results and perform fresh discovery
             headers: Custom HTTP headers for this call; overrides instance headers when
                 provided. Only header KEYS are logged; values are never persisted.
 
@@ -301,7 +297,6 @@ class MapService:
             search=search,
             ignore_query_params=ignore_query_params,
             allow_external_links=allow_external_links,
-            ignore_cache=ignore_cache,
             headers=headers,
         ):
             if (event.type == "complete" and event.result is not None) or (

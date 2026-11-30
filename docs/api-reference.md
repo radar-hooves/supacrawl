@@ -325,7 +325,7 @@ Discover URLs on a website synchronously. Returns a list of discovered links wit
 | `sitemap` | string | `"include"` | Sitemap handling: `"skip"`, `"include"`, or `"only"` |
 | `includeSubdomains` | boolean | `false` | Include subdomain URLs |
 | `ignoreQueryParameters` | boolean | `false` | Remove query parameters from URLs |
-| `ignoreCache` | boolean | `false` | Bypass cached map results |
+| `ignoreCache` | boolean | `false` | Accepted for Firecrawl compatibility; has no effect, map always fetches fresh |
 | `timeout` | integer | `60000` | Timeout in milliseconds |
 
 **Response body:**
