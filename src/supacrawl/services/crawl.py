@@ -113,9 +113,6 @@ class CrawlService:
         self._injected_scrape_service = scrape_service
         self._strategy_store = strategy_store
         self._telemetry = telemetry
-        self._browser: BrowserManager | None = None
-        self._map_service: MapService | None = None
-        self._scrape_service: ScrapeService | None = None
 
     async def crawl(
         self,
@@ -200,8 +197,7 @@ class CrawlService:
         Yields:
             CrawlEvent for each page and progress update
         """
-        self._formats = formats or ["markdown"]
-        self._save_files = save_files
+        formats = formats or ["markdown"]
         crawl_fields = {
             "change_tracking_modes": change_tracking_modes,
             "expand_iframes": expand_iframes,
@@ -214,15 +210,14 @@ class CrawlService:
         try:
             if self._injected_browser is not None:
                 # Use injected services (caller manages browser lifecycle)
-                self._browser = self._injected_browser
-                self._map_service = self._injected_map_service or MapService(
-                    browser=self._browser,
+                map_service = self._injected_map_service or MapService(
+                    browser=self._injected_browser,
                     concurrency=concurrency,
                     wait_until=wait_until,
                     headers=headers,
                 )
-                self._scrape_service = self._injected_scrape_service or ScrapeService(
-                    browser=self._browser,
+                scrape_service = self._injected_scrape_service or ScrapeService(
+                    browser=self._injected_browser,
                     locale_config=locale_config,
                     cache_dir=cache_dir,
                     strategy_store=self._strategy_store,
@@ -241,6 +236,10 @@ class CrawlService:
                     concurrency=concurrency,
                     wait_until=wait_until,
                     options=options,
+                    map_service=map_service,
+                    scrape_service=scrape_service,
+                    formats=formats,
+                    save_files=save_files,
                     headers=headers,
                     respect_robots=respect_robots,
                     request_delay=request_delay,
@@ -294,14 +293,13 @@ class CrawlService:
                     proxy=options.proxy,
                     engine=seed_engine,
                 ) as browser:
-                    self._browser = browser
-                    self._map_service = MapService(
+                    map_service = MapService(
                         browser=browser,
                         concurrency=concurrency,
                         wait_until=wait_until,
                         headers=headers,
                     )
-                    self._scrape_service = ScrapeService(
+                    scrape_service = ScrapeService(
                         browser=browser,
                         locale_config=locale_config,
                         cache_dir=cache_dir,
@@ -321,6 +319,10 @@ class CrawlService:
                         concurrency=concurrency,
                         wait_until=wait_until,
                         options=options,
+                        map_service=map_service,
+                        scrape_service=scrape_service,
+                        formats=formats,
+                        save_files=save_files,
                         headers=headers,
                         respect_robots=respect_robots,
                         request_delay=request_delay,
@@ -348,13 +350,15 @@ class CrawlService:
         concurrency: int,
         wait_until: WaitUntilType | None,
         options: ScrapeOptions,
+        map_service: MapService,
+        scrape_service: ScrapeService,
+        formats: list[str],
+        save_files: bool,
         headers: dict[str, str] | None = None,
         respect_robots: bool = False,
         request_delay: float = 0.0,
     ) -> AsyncGenerator[CrawlEvent]:
-        """Core crawl logic. Assumes _browser, _map_service, _scrape_service are set."""
-        assert self._map_service is not None
-        assert self._scrape_service is not None
+        """Core crawl logic; every per-call object arrives as an argument."""
 
         # Per-host courtesy throttle and per-origin robots.txt cache. robots is
         # fetched lazily per origin so an external-link crawl honours each site's
@@ -393,7 +397,7 @@ class CrawlService:
 
         # Consume map generator and yield progress events
         map_result = None
-        async for map_event in self._map_service.map(
+        async for map_event in map_service.map(
             url=url,
             limit=limit,
             max_depth=max_depth,
@@ -472,7 +476,7 @@ class CrawlService:
         # Scrape each URL
         completed = 0
         errors = []
-        wants_change_tracking = "changeTracking" in self._formats
+        wants_change_tracking = "changeTracking" in formats
 
         # Track change statuses for crawl-level summary
         change_counts: dict[str, int] = {"new": 0, "same": 0, "changed": 0, "removed": 0}
@@ -481,9 +485,9 @@ class CrawlService:
             try:
                 # Map output formats to scrape formats
                 scrape_formats: list[str] = []
-                if "markdown" in self._formats or "json" in self._formats:
+                if "markdown" in formats or "json" in formats:
                     scrape_formats.append("markdown")
-                if "html" in self._formats or "json" in self._formats:
+                if "html" in formats or "json" in formats:
                     scrape_formats.append("html")
                 if wants_change_tracking:
                     scrape_formats.append("changeTracking")
@@ -504,7 +508,7 @@ class CrawlService:
                 await rate_limiter.acquire(url_to_scrape)
 
                 page_options = options.model_copy(update={"formats": scrape_formats, "headers": scoped_headers})
-                result = await self._scrape_service.scrape(url_to_scrape, page_options)
+                result = await scrape_service.scrape(url_to_scrape, page_options)
 
                 if result.success and result.data:
                     # Track change status
@@ -514,7 +518,7 @@ class CrawlService:
 
                     # Save to output directory
                     if output_dir:
-                        self._save_page(output_dir, url_to_scrape, result.data)
+                        self._save_page(output_dir, url_to_scrape, result.data, formats, save_files)
 
                     yield CrawlEvent(
                         type="page",
@@ -601,18 +605,20 @@ class CrawlService:
 
         return scraped
 
-    def _save_page(self, output_dir: Path, url: str, data: ScrapeData) -> None:
+    def _save_page(self, output_dir: Path, url: str, data: ScrapeData, formats: list[str], save_files: bool) -> None:
         """Save scraped page to output directory.
 
         Args:
             output_dir: Output directory
             url: Source URL
             data: ScrapeData to save
+            formats: Output formats to write
+            save_files: Write content files (the manifest is always updated)
         """
         output_dir.mkdir(parents=True, exist_ok=True)
 
         # Only save content files if save_files is enabled
-        if getattr(self, "_save_files", True):
+        if save_files:
             # Generate base filename from URL
             parsed = urlparse(url)
             path = parsed.path.strip("/").replace("/", "_") or "index"
@@ -622,9 +628,6 @@ class CrawlService:
             if (output_dir / f"{path}.md").exists() or (output_dir / f"{path}.html").exists():
                 url_hash = hashlib.sha256(url.encode()).hexdigest()[:8]
                 base_path = f"{path}_{url_hash}"
-
-            # Save requested formats
-            formats = getattr(self, "_formats", ["markdown"])
 
             if "markdown" in formats and data.markdown:
                 with open(output_dir / f"{base_path}.md", "w") as f:
