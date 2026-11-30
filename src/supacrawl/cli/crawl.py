@@ -1,7 +1,6 @@
 """Crawl commands for website scraping."""
 
 from pathlib import Path
-from typing import Any
 
 import click
 
@@ -237,7 +236,7 @@ def crawl_cmd(
 
         resolved_cache_dir = default_cache_dir()
 
-    async def run() -> Any:
+    async def run() -> int:
         from urllib.parse import urlparse
 
         from supacrawl.services.strategy_memory import StrategyStore
@@ -249,6 +248,7 @@ def crawl_cmd(
         )
 
         click.echo(f"Crawling {url}...", err=True)
+        completed = 0
 
         async for event in service.crawl(
             url=url,
@@ -299,9 +299,13 @@ def crawl_cmd(
                 else:
                     click.echo(f"\n  x {path} ({error_msg})", err=True)
             elif event.type == "complete":
+                completed = event.completed or 0
                 click.echo(f"\n\nComplete: {event.completed}/{event.total} pages", err=True)
                 if event.change_summary:
                     parts = [f"{v} {k}" for k, v in event.change_summary.items()]
                     click.echo(f"Changes: {', '.join(parts)}", err=True)
+        return completed
 
-    asyncio.run(run())
+    if asyncio.run(run()) == 0:
+        click.echo("Error: no pages were crawled", err=True)
+        raise SystemExit(1)
