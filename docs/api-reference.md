@@ -600,7 +600,7 @@ curl -s http://localhost:8308/team/credit-usage \
 
 ### GET /supacrawl/health
 
-Health check returning version, uptime, and status. This endpoint never requires authentication.
+Health check of the running services. A missing service, or a shared browser that launched and died, answers `503` with `status: "degraded"`; a browser not yet launched is healthy (it starts on the first scrape). This endpoint never requires authentication.
 
 **Response body:**
 
@@ -609,7 +609,9 @@ Health check returning version, uptime, and status. This endpoint never requires
   "success": true,
   "version": "2026.3.1",
   "status": "healthy",
-  "uptime_seconds": 3742
+  "uptime_seconds": 3742,
+  "services": { "browser": true, "scrape": true, "crawl": true, "map": true, "search": true },
+  "browser_alive": true
 }
 ```
 
@@ -768,6 +770,7 @@ All errors use a consistent envelope:
 | 401 | Missing or invalid API key |
 | 404 | Job not found |
 | 429 | Too many concurrent async jobs |
+| 503 | `/supacrawl/health` only: a service is down |
 | 500 | Internal server error |
 
 ### Protocol Notes

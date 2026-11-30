@@ -8,6 +8,7 @@ from importlib.metadata import version
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from supacrawl.api.auth import get_api_key
@@ -43,15 +44,26 @@ class SummaryRequest(BaseModel):
 
 
 @router.get("/health")
-async def health() -> dict[str, Any]:
-    """Return service version, uptime, and status. No auth required."""
-    uptime_seconds = round(time.monotonic() - _START_TIME)
-    return {
-        "success": True,
+async def health(services: SupacrawlServices = Depends(get_services)) -> JSONResponse:
+    """Report whether the services this process runs on are up. No auth required.
+
+    A service that is missing, or a shared browser that launched and then died,
+    answers 503 with ``status: "degraded"``. A browser not yet launched is
+    healthy: the engine starts on the first scrape.
+    """
+    service_status = services.get_service_status()
+    browser = services.browser_manager
+    browser_alive = browser is None or not getattr(browser, "has_launched", True) or browser.is_alive
+    healthy = all(service_status.values()) and browser_alive
+    body = {
+        "success": healthy,
         "version": version("supacrawl"),
-        "status": "healthy",
-        "uptime_seconds": uptime_seconds,
+        "status": "healthy" if healthy else "degraded",
+        "uptime_seconds": round(time.monotonic() - _START_TIME),
+        "services": service_status,
+        "browser_alive": browser_alive,
     }
+    return JSONResponse(body, status_code=200 if healthy else 503)
 
 
 @router.get("/config")
