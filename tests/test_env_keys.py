@@ -97,10 +97,10 @@ def test_llm_keys(monkeypatch):
     assert load_llm_config().api_key == "k-openai"
 
 
-def test_llm_resource_and_availability_read_the_same_keys(monkeypatch):
+def test_llm_resource_reads_the_ollama_host_and_model(monkeypatch):
     import json
 
-    from supacrawl.mcp.resources import check_llm_available, get_llm_config_resource
+    from supacrawl.mcp.resources import get_llm_config_resource
 
     for var in ("SUPACRAWL_LLM_PROVIDER", "SUPACRAWL_LLM_MODEL", "OLLAMA_HOST", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(var, raising=False)
@@ -110,10 +110,6 @@ def test_llm_resource_and_availability_read_the_same_keys(monkeypatch):
     monkeypatch.setenv("SUPACRAWL_LLM_MODEL", "qwen")
     cfg = json.loads(asyncio.run(get_llm_config_resource()))
     assert (cfg["model"], cfg["host"]) == ("qwen", "http://o.test")
-    monkeypatch.setenv("SUPACRAWL_LLM_PROVIDER", "openai")
-    assert check_llm_available()[0] is False
-    monkeypatch.setenv("OPENAI_API_KEY", "k")
-    assert check_llm_available()[0] is True
 
 
 def test_health_llm_report(monkeypatch):

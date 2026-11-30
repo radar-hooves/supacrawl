@@ -235,37 +235,11 @@ async def get_capabilities_resource(api_client: "SupacrawlServices | None" = Non
     return json.dumps(capabilities, indent=2)
 
 
-def check_llm_available() -> tuple[bool, str]:
-    """
-    Check if LLM is configured and likely available.
-
-    Returns:
-        Tuple of (is_available, message)
-    """
-    settings = get_settings()
-    provider = settings.llm_provider or "ollama"
-
-    if provider == "ollama":
-        # Ollama is assumed available if no API key needed
-        return True, "Ollama configured (ensure ollama is running)"
-    elif provider == "openai":
-        if settings.openai_api_key:
-            return True, "OpenAI configured"
-        return False, "OpenAI requires OPENAI_API_KEY environment variable"
-    elif provider == "anthropic":
-        if settings.anthropic_api_key:
-            return True, "Anthropic configured"
-        return False, "Anthropic requires ANTHROPIC_API_KEY environment variable"
-    else:
-        return False, f"Unknown LLM provider: {provider}"
-
-
 __all__ = [
     "ACTION_TYPES",
     "LLM_PROVIDERS",
     "SEARCH_PROVIDERS",
     "SUPPORTED_FORMATS",
-    "check_llm_available",
     "get_action_types_resource",
     "get_capabilities_resource",
     "get_formats_resource",
