@@ -202,14 +202,14 @@ class CrawlService:
         """
         self._formats = formats or ["markdown"]
         self._save_files = save_files
-        options = ScrapeOptions(
-            change_tracking_modes=change_tracking_modes,
-            expand_iframes=expand_iframes,
-            engine=engine,
-            stealth=stealth or None,
-            proxy=proxy,
-            **(scrape_options or {}),
-        )
+        crawl_fields = {
+            "change_tracking_modes": change_tracking_modes,
+            "expand_iframes": expand_iframes,
+            "engine": engine,
+            "stealth": stealth or None,
+            "proxy": proxy,
+        }
+        options = ScrapeOptions(**{**crawl_fields, **(scrape_options or {})})
 
         try:
             if self._injected_browser is not None:

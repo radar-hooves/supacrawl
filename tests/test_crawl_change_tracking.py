@@ -184,6 +184,33 @@ class TestCrawlChangeTracking:
         assert captured[0].change_tracking_modes == ["git-diff"]
 
     @pytest.mark.asyncio
+    async def test_a_scrape_options_proxy_reaches_each_page(self) -> None:
+        """A proxy in scrape_options (REST scrapeOptions.proxy) rides each page scrape."""
+        mock_map = AsyncMock()
+
+        async def fake_map(**kwargs: object) -> AsyncGenerator[MapEvent]:
+            for e in _make_map_events(["https://example.com/a"]):
+                yield e
+
+        mock_map.map = fake_map
+        captured: list[ScrapeOptions] = []
+
+        async def fake_scrape(url: str, options: ScrapeOptions) -> ScrapeResult:
+            captured.append(options)
+            return _make_scrape_result(url, "new")
+
+        mock_scrape = AsyncMock()
+        mock_scrape.scrape = fake_scrape
+        service = CrawlService(browser=MagicMock(), map_service=mock_map, scrape_service=mock_scrape)
+
+        async for _ in service.crawl(
+            url="https://example.com", limit=10, scrape_options={"proxy": "http://proxy.example:3128"}
+        ):
+            pass
+
+        assert [o.proxy for o in captured] == ["http://proxy.example:3128"]
+
+    @pytest.mark.asyncio
     async def test_change_tracking_adds_format_to_scrape(self) -> None:
         """changeTracking in crawl formats includes changeTracking in per-page scrape formats."""
         urls = ["https://example.com/a"]

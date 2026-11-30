@@ -87,7 +87,11 @@ async def _run_batch_scrape(
         # options) and forward it verbatim, so batch honours every option the
         # single-URL /v1/scrape endpoint does (include/exclude tags, actions,
         # wait_for, proxy, headers, ...).
-        options = ScrapeOptions(**_build_service_kwargs(_batch_request_to_scrape_request(req, req.urls[0])))
+        options = (
+            ScrapeOptions(**_build_service_kwargs(_batch_request_to_scrape_request(req, req.urls[0])))
+            if req.urls
+            else None
+        )
         batch_result = await run_batch_scrape(
             req.urls,
             options,
