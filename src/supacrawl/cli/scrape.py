@@ -7,7 +7,34 @@ import click
 
 from supacrawl.cli._common import app, parse_header_string, parse_headers_env
 from supacrawl.exceptions import SupacrawlError
-from supacrawl.models import DEFAULT_MOBILE_DEVICE, SCRAPE_DEFAULTS, QualityVerdict, ScrapeOptions
+from supacrawl.models import DEFAULT_MOBILE_DEVICE, SCRAPE_DEFAULTS, QualityVerdict, ScrapeData, ScrapeOptions
+
+
+def _stdout_text(data: ScrapeData | None, formats: list[str]) -> str | None:
+    """The one format printed without ``--output``: markdown when requested, else the first format asked for.
+
+    Text formats print as text, structured ones as JSON; ``None`` when that
+    format is absent or has no printable form.
+    """
+    import json
+
+    if data is None:
+        return None
+    shown = "markdown" if "markdown" in formats else formats[0]
+    text = {"markdown": data.markdown, "html": data.html, "rawHtml": data.raw_html, "summary": data.summary}
+    if shown in text:
+        return text[shown]
+    structured: dict[str, Any] = {
+        "links": data.links,
+        "linkDetails": [d.model_dump(exclude_none=True) for d in data.link_details or []] or None,
+        "images": data.images,
+        "json": data.llm_extraction,
+        "branding": data.branding.model_dump(exclude_none=True) if data.branding else None,
+        "structuredData": data.structured_data.model_dump(exclude_none=True) if data.structured_data else None,
+        "changeTracking": data.change_tracking.model_dump(exclude_none=True) if data.change_tracking else None,
+    }
+    value = structured.get(shown)
+    return None if value is None else json.dumps(value, indent=2)
 
 
 @app.command("scrape", help="Scrape a single URL to markdown.")
@@ -574,12 +601,12 @@ def scrape_url(
                 raise SystemExit(1)
         click.echo(f"Wrote {output}")
     else:
-        # Print markdown to stdout, or the structured-data JSON when that was the
-        # requested output and no markdown was produced.
-        if result.data and result.data.markdown:
-            click.echo(result.data.markdown)
-        elif result.data and "structuredData" in formats_list and result.data.structured_data is not None:
-            click.echo(json.dumps(result.data.structured_data.model_dump(exclude_none=True), indent=2))
-        else:
-            click.echo("No markdown content available", err=True)
+        text = _stdout_text(result.data, formats_list)
+        if text is None:
+            shown = "markdown" if "markdown" in formats_list else formats_list[0]
+            if shown in ("screenshot", "pdf"):
+                click.echo(f"Error: {shown} is binary; write it with --output", err=True)
+            else:
+                click.echo(f"No {shown} content available", err=True)
             raise SystemExit(1)
+        click.echo(text)
