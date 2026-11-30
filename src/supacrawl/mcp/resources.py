@@ -8,6 +8,7 @@ import json
 from typing import TYPE_CHECKING
 
 from supacrawl.config import get_settings
+from supacrawl.llm.config import is_llm_configured
 
 if TYPE_CHECKING:
     from supacrawl.services.registry import SupacrawlServices
@@ -184,18 +185,11 @@ async def get_llm_config_resource() -> str:
     config = {
         "provider": provider,
         "model": model,
-        "configured": False,
+        "configured": is_llm_configured(),
         "available_providers": list(LLM_PROVIDERS.keys()),
     }
-
-    # Check if provider is properly configured
     if provider == "ollama":
-        config["configured"] = True
         config["host"] = settings.ollama_host or "http://localhost:11434"
-    elif provider == "openai":
-        config["configured"] = bool(settings.openai_api_key)
-    elif provider == "anthropic":
-        config["configured"] = bool(settings.anthropic_api_key)
 
     return json.dumps(config, indent=2)
 

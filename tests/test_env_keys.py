@@ -349,3 +349,16 @@ def test_config_path_env(monkeypatch, tmp_path):
     assert load_config().timeout == 5000
     monkeypatch.setenv("SUPACRAWL_TIMEOUT", "7000")
     assert load_config().timeout == 7000
+
+
+def test_llm_resource_reports_not_configured_without_an_llm(monkeypatch):
+    import json
+
+    from supacrawl.mcp.resources import get_llm_config_resource
+
+    for var in ("SUPACRAWL_LLM_PROVIDER", "SUPACRAWL_LLM_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    assert json.loads(asyncio.run(get_llm_config_resource()))["configured"] is False
+    monkeypatch.setenv("SUPACRAWL_LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("SUPACRAWL_LLM_MODEL", "qwen")
+    assert json.loads(asyncio.run(get_llm_config_resource()))["configured"] is True
