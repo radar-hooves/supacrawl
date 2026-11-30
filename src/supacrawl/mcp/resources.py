@@ -8,6 +8,7 @@ import json
 from typing import TYPE_CHECKING
 
 from supacrawl.config import get_settings
+from supacrawl.llm.config import is_llm_configured
 
 if TYPE_CHECKING:
     from supacrawl.services.registry import SupacrawlServices
@@ -184,18 +185,11 @@ async def get_llm_config_resource() -> str:
     config = {
         "provider": provider,
         "model": model,
-        "configured": False,
+        "configured": is_llm_configured(),
         "available_providers": list(LLM_PROVIDERS.keys()),
     }
-
-    # Check if provider is properly configured
     if provider == "ollama":
-        config["configured"] = True
         config["host"] = settings.ollama_host or "http://localhost:11434"
-    elif provider == "openai":
-        config["configured"] = bool(settings.openai_api_key)
-    elif provider == "anthropic":
-        config["configured"] = bool(settings.anthropic_api_key)
 
     return json.dumps(config, indent=2)
 
@@ -241,37 +235,11 @@ async def get_capabilities_resource(api_client: "SupacrawlServices | None" = Non
     return json.dumps(capabilities, indent=2)
 
 
-def check_llm_available() -> tuple[bool, str]:
-    """
-    Check if LLM is configured and likely available.
-
-    Returns:
-        Tuple of (is_available, message)
-    """
-    settings = get_settings()
-    provider = settings.llm_provider or "ollama"
-
-    if provider == "ollama":
-        # Ollama is assumed available if no API key needed
-        return True, "Ollama configured (ensure ollama is running)"
-    elif provider == "openai":
-        if settings.openai_api_key:
-            return True, "OpenAI configured"
-        return False, "OpenAI requires OPENAI_API_KEY environment variable"
-    elif provider == "anthropic":
-        if settings.anthropic_api_key:
-            return True, "Anthropic configured"
-        return False, "Anthropic requires ANTHROPIC_API_KEY environment variable"
-    else:
-        return False, f"Unknown LLM provider: {provider}"
-
-
 __all__ = [
     "ACTION_TYPES",
     "LLM_PROVIDERS",
     "SEARCH_PROVIDERS",
     "SUPPORTED_FORMATS",
-    "check_llm_available",
     "get_action_types_resource",
     "get_capabilities_resource",
     "get_formats_resource",

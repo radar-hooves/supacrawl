@@ -465,21 +465,34 @@ def _playwright_browsers_dir() -> Path | None:
     return Path.home() / ".cache" / "ms-playwright"
 
 
-def _chromium_browser_installed() -> bool:
-    """Whether a Chromium build has been fetched (playwright/patchright share it).
+def _chromium_revision(engine: str) -> str | None:
+    """The Chromium revision an engine's driver launches, from its own ``browsers.json``."""
+    try:
+        spec = importlib.util.find_spec(_ENGINE_PACKAGE[engine])
+        if spec is None or spec.origin is None:
+            return None
+        manifest = json.loads((Path(spec.origin).parent / "driver" / "package" / "browsers.json").read_text())
+        return next(str(b["revision"]) for b in manifest["browsers"] if b["name"] == "chromium")
+    except OSError, ValueError, StopIteration, KeyError:
+        return None
 
-    Filesystem-only, no subprocess: looks for a non-empty ``chromium*`` build
-    directory in Playwright's browsers dir. When the location cannot be resolved
-    (``PLAYWRIGHT_BROWSERS_PATH=0``, a bundled install), returns True rather than
-    a false negative — the package is present and the #145 launch smoke-test is
-    the launch-truth backstop; the honest failure direction is never to claim
-    "available" when it is not, and a false "missing" here would do that inverted.
+
+def _chromium_browser_installed(engine: str) -> bool:
+    """Whether the Chromium build ``engine`` launches has been fetched.
+
+    Playwright and Patchright pin different revisions into one shared browsers
+    directory, so a build fetched for one does not launch the other. Filesystem
+    only, no subprocess: looks for a non-empty ``chromium*-<revision>`` directory.
+    When the location or the revision cannot be resolved (``PLAYWRIGHT_BROWSERS_PATH=0``,
+    a bundled install), returns True rather than a false negative; the #145 launch
+    smoke-test is the launch-truth backstop.
     """
     browsers_dir = _playwright_browsers_dir()
-    if browsers_dir is None:
+    revision = _chromium_revision(engine)
+    if browsers_dir is None or revision is None:
         return True  # cannot resolve; do not assert "missing" on no evidence
     try:
-        return any(child.is_dir() and any(child.iterdir()) for child in browsers_dir.glob("chromium*"))
+        return any(child.is_dir() and any(child.iterdir()) for child in browsers_dir.glob(f"chromium*-{revision}"))
     except OSError:
         return True
 
@@ -487,9 +500,10 @@ def _chromium_browser_installed() -> bool:
 def _camoufox_browser_installed() -> bool:
     """Whether Camoufox's Firefox build has been fetched, without launching it."""
     try:
-        from camoufox.pkgman import launch_path
+        from camoufox.pkgman import camoufox_path, launch_path
 
-        launch_path()  # raises CamoufoxNotInstalled when the binary is absent
+        # Both raise CamoufoxNotInstalled when the binary is absent; a check never downloads it.
+        launch_path(camoufox_path(download_if_missing=False))
         return True
     except Exception:
         return False
@@ -512,7 +526,7 @@ def engine_availability(engine: str) -> dict[str, Any]:
             "reason": ENGINE_REASON_NOT_INSTALLED,
             "install": _ENGINE_INSTALL_HINT[engine],
         }
-    binary_present = _camoufox_browser_installed() if engine == "camoufox" else _chromium_browser_installed()
+    binary_present = _camoufox_browser_installed() if engine == "camoufox" else _chromium_browser_installed(engine)
     if not binary_present:
         return {
             "installed": True,
@@ -1032,10 +1046,17 @@ class BrowserManager:
         if self._browser is not None:
             return  # Already started
 
-        if self.engine == "camoufox":
-            await self._start_camoufox()
-        else:
-            await self._start_playwright()
+        try:
+            if self.engine == "camoufox":
+                await self._start_camoufox()
+            else:
+                await self._start_playwright()
+        except StealthNotAvailableError, CamoufoxNotAvailableError, BrowserUnavailableError, ValueError:
+            raise
+        except Exception as e:
+            # A browser that cannot launch is the scraper's fault, never the page's:
+            # typed so it is reported as infrastructure, not as an empty page.
+            raise BrowserUnavailableError(f"Browser engine failed to launch: {e}") from e
         self._ever_started = True
         self._deliberately_stopped = False
         self._has_ever_launched = True

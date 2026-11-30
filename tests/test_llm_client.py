@@ -507,3 +507,16 @@ def test_describe_error_names_class_and_status_when_message_is_empty():
     err = Exception("boom")
     err.status_code = 500  # type: ignore[attr-defined]
     assert describe_error(err) == "Exception: status 500 boom"
+
+
+@pytest.mark.asyncio
+async def test_close_closes_the_ollama_client() -> None:
+    """close() left the Ollama AsyncClient's connection pool open."""
+    client = LLMClient(LLMConfig(provider="ollama", model="qwen3:8b", base_url="http://localhost:11434"))
+    ollama = AsyncMock()
+    client._ollama_client = ollama
+
+    await client.close()
+
+    ollama.close.assert_awaited_once()
+    assert client._ollama_client is None

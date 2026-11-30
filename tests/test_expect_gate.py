@@ -171,7 +171,7 @@ class TestBrowserPathExpectGate:
         from supacrawl.services import browser as browser_mod
 
         monkeypatch.setattr(browser_mod, "_package_installed", lambda pkg: True)
-        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda: False)
+        monkeypatch.setattr(browser_mod, "_chromium_browser_installed", lambda *_: False)
         monkeypatch.setattr(browser_mod, "_camoufox_browser_installed", lambda: False)
 
         service = ScrapeService(browser=_mock_browser(PRICE_HTML))
