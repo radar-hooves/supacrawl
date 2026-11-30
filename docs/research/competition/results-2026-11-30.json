@@ -1,0 +1,2784 @@
+{
+ "date": "2026-11-30",
+ "judge_scale": "mean of correct, complete, supported, each 0-5",
+ "arms": {
+  "agent-F": {
+   "tasks_scored": 22,
+   "mean_score_0_5": 3.7,
+   "tasks_answered_correct_ge_3": 13,
+   "tokens_delivered_mean": 2790,
+   "tokens_delivered_median": 2141,
+   "wall_s_median": 9.2,
+   "walled_reached": "3 of 4",
+   "load1_range": "14.73-25.23"
+  },
+  "agent-S": {
+   "tasks_scored": 22,
+   "mean_score_0_5": 4.71,
+   "tasks_answered_correct_ge_3": 20,
+   "tokens_delivered_mean": 2529,
+   "tokens_delivered_median": 1880,
+   "wall_s_median": 10.6,
+   "walled_reached": "2 of 4",
+   "load1_range": "13.02-36.79"
+  },
+  "agent-W": {
+   "tasks_scored": 22,
+   "mean_score_0_5": 4.53,
+   "tasks_answered_correct_ge_3": 20,
+   "tokens_delivered_mean": 326,
+   "tokens_delivered_median": 194,
+   "wall_s_median": 7.3,
+   "walled_reached": "3 of 4",
+   "load1_range": "10.0-13.37"
+  },
+  "reader-crawl4ai": {
+   "tasks_scored": 16,
+   "mean_score_0_5": 4.38,
+   "tasks_answered_correct_ge_3": 13,
+   "tokens_delivered_mean": 37288,
+   "tokens_delivered_median": 4156,
+   "wall_s_median": 2.5,
+   "walled_reached": "2 of 4",
+   "load1_range": "19.96-23.23"
+  },
+  "reader-firecrawl": {
+   "tasks_scored": 16,
+   "mean_score_0_5": 4.48,
+   "tasks_answered_correct_ge_3": 14,
+   "tokens_delivered_mean": 23570,
+   "tokens_delivered_median": 6196,
+   "wall_s_median": 2.8,
+   "walled_reached": "2 of 4",
+   "load1_range": "20.64-29.83"
+  },
+  "reader-jina": {
+   "tasks_scored": 16,
+   "mean_score_0_5": 4.69,
+   "tasks_answered_correct_ge_3": 15,
+   "tokens_delivered_mean": 43185,
+   "tokens_delivered_median": 10174,
+   "wall_s_median": 4.4,
+   "walled_reached": "3 of 4",
+   "load1_range": "14.42-19.74"
+  },
+  "reader-supacrawl": {
+   "tasks_scored": 16,
+   "mean_score_0_5": 4.77,
+   "tasks_answered_correct_ge_3": 15,
+   "tokens_delivered_mean": 21844,
+   "tokens_delivered_median": 7733,
+   "wall_s_median": 7.2,
+   "walled_reached": "3 of 4",
+   "load1_range": "34.02-38.57"
+  },
+  "reader-trafilatura": {
+   "tasks_scored": 16,
+   "mean_score_0_5": 3.4,
+   "tasks_answered_correct_ge_3": 8,
+   "tokens_delivered_mean": 10832,
+   "tokens_delivered_median": 541,
+   "wall_s_median": 0.3,
+   "walled_reached": "1 of 4",
+   "load1_range": "14.42-15.16"
+  }
+ },
+ "tasks": {
+  "f01-wiki-river": {
+   "kind": "page",
+   "arms": {
+    "agent-F": {
+     "answer": "According to the Wikipedia infobox, the Brisbane River is 344 km (214 mi) long. It empties into Moreton Bay, east of Brisbane. I read only the infobox, because the full page was too large to load.",
+     "tokens": 2923,
+     "seconds": 40.3,
+     "anchors": true,
+     "load1": "22.84",
+     "tool_calls": 9,
+     "usage": {
+      "input_tokens": 20,
+      "cache_creation_input_tokens": 9134,
+      "cache_read_input_tokens": 375193,
+      "output_tokens": 1539
+     },
+     "cost_usd": 0.08961730000000001,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The Brisbane River is 344 km (214 mi) long. It empties into Moreton Bay, which is on the Coral Sea. Both facts come from the Wikipedia page's infobox and opening paragraph.",
+     "tokens": 1881,
+     "seconds": 8.2,
+     "anchors": true,
+     "load1": "15.84",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 4875,
+      "cache_read_input_tokens": 30321,
+      "output_tokens": 181
+     },
+     "cost_usd": 0.0244821,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The Brisbane River is 344 km (214 mi) long. It empties into Moreton Bay, which opens onto the Coral Sea. This comes from the first 100,000 of the page's 171,175 characters. I didn't read the rest.",
+     "tokens": 81,
+     "seconds": 6.5,
+     "anchors": true,
+     "load1": "11.92",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 883,
+      "cache_read_input_tokens": 5739,
+      "output_tokens": 194
+     },
+     "cost_usd": 0.0112564,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "The Brisbane River is 344 km (214 mi) long. It empties into Moreton Bay (on the Coral Sea), entering via southern Bramble Bay, an embayment of Moreton Bay, near the Port of Brisbane.",
+     "tokens": 26958,
+     "seconds": 4.94,
+     "anchors": true,
+     "load1": "20.60",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The Brisbane River is 344 km (214 mi) long, running from Mount Stanley (east of Nanango) to its mouth. It empties into Moreton Bay, which sits on the Coral Sea.",
+     "tokens": 39214,
+     "seconds": 3.44,
+     "anchors": true,
+     "load1": "21.45",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The Brisbane River is 344 km (214 mi) long, running from Mount Stanley to its mouth. It empties into Moreton Bay (on the Coral Sea), specifically into southern Bramble Bay, an embayment of Moreton Bay.",
+     "tokens": 45984,
+     "seconds": 4.89,
+     "anchors": true,
+     "load1": "14.42",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The Brisbane River is 344 km (214 mi) long, running from its source at Mount Stanley to its mouth. It empties into Moreton Bay, which sits on the Coral Sea.",
+     "tokens": 35420,
+     "seconds": 4.56,
+     "anchors": true,
+     "load1": "36.32",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 0.5,
+     "anchors": false,
+     "load1": "15.16",
+     "ok": false,
+     "error": "RuntimeError: HTTP 403",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "f02-wiki-long": {
+   "kind": "page",
+   "arms": {
+    "agent-F": {
+     "answer": "Python was designed by **Guido van Rossum**, and it first appeared on **20 February 1991**, so the year is **1991**. The Wikipedia infobox gives both facts (\"Designed by: Guido van Rossum\"; \"First appeared: 20 February 1991\"). The full-page scrape was too large to read in full, so I read only the infobox, which I fetched with a filtered scrape of the page.",
+     "tokens": 4031,
+     "seconds": 22.3,
+     "anchors": true,
+     "load1": "18.47",
+     "tool_calls": 5,
+     "usage": {
+      "input_tokens": 12,
+      "cache_creation_input_tokens": 10439,
+      "cache_read_input_tokens": 219827,
+      "output_tokens": 1014
+     },
+     "cost_usd": 0.07403209999999999,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "Per the Wikipedia infobox, Python was designed by Guido van Rossum and first appeared on 20 February 1991. The Python Software Foundation is listed as its current developer.",
+     "tokens": 1751,
+     "seconds": 8.5,
+     "anchors": true,
+     "load1": "16.66",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 4390,
+      "cache_read_input_tokens": 30319,
+      "output_tokens": 173
+     },
+     "cost_usd": 0.0224593,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "Guido van Rossum created Python. He began work on it in the late 1980s at CWI in the Netherlands. It was first released in 1991 (version 0.9.0, dated 20 February 1991 in the infobox).\n\nThe fetch only covered the first 100,000 of the page's roughly 241,000 characters. The infobox and history details are near the top, so the rest shouldn't change this answer.\n\nSources:\n- https://en.wikipedia.org/wiki/Python_(programming_language)",
+     "tokens": 118,
+     "seconds": 7.3,
+     "anchors": true,
+     "load1": "13.37",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 923,
+      "cache_read_input_tokens": 5738,
+      "output_tokens": 269
+     },
+     "cost_usd": 0.011974600000000002,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "Guido van Rossum created Python, conceiving it in the late 1980s at CWI in the Netherlands as a successor to the ABC language. He first released it in 1991 (as Python 0.9.0); the infobox gives the first appearance as 20 February 1991.",
+     "tokens": 42064,
+     "seconds": 5.71,
+     "anchors": true,
+     "load1": "20.95",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "Guido van Rossum created Python. He began working on it in the late 1980s at CWI in the Netherlands, and first released it in 1991 (Python 0.9.0; the infobox gives 20 February 1991 as the first appearance).",
+     "tokens": 60226,
+     "seconds": 2.98,
+     "anchors": true,
+     "load1": "21.57",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "Guido van Rossum created Python, conceiving it in the late 1980s at CWI in the Netherlands as a successor to the ABC language. He first released it in 1991 as Python 0.9.0; the infobox lists its first appearance as 20 February 1991.",
+     "tokens": 68017,
+     "seconds": 1.17,
+     "anchors": true,
+     "load1": "15.03",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "Guido van Rossum created Python, beginning work on it in the late 1980s at Centrum Wiskunde & Informatica (CWI) in the Netherlands. It was first released in 1991 as Python 0.9.0; the infobox gives the first-appeared date as 20 February 1991.",
+     "tokens": 45629,
+     "seconds": 6.45,
+     "anchors": true,
+     "load1": "36.69",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 0.12,
+     "anchors": false,
+     "load1": "15.16",
+     "ok": false,
+     "error": "RuntimeError: HTTP 403",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "f03-docs-hooks": {
+   "kind": "doc",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't read the page, so I can't answer from it. The scrape returned 344,009 characters, which was too large to display, and a filtered re-scrape was still too large. The targeted-query and summary formats both failed, and I have no shell tool here to read the saved files. I read none of the page's content.\n\nI haven't confirmed the event names from the docs, so I'm not going to give them from memory. If you can give me a way to read the saved output, or a smaller page such as a section anchor, I'll retry.",
+     "tokens": 2711,
+     "seconds": 54.7,
+     "anchors": false,
+     "load1": "16.61",
+     "tool_calls": 8,
+     "usage": {
+      "input_tokens": 18,
+      "cache_creation_input_tokens": 8153,
+      "cache_read_input_tokens": 342159,
+      "output_tokens": 1584
+     },
+     "cost_usd": 0.082835,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "- **`PreToolUse`** fires before a tool call executes. The page says it \"runs after Claude creates tool parameters and before processing the tool call\", and it can allow, deny, ask or defer the call.\n- **`UserPromptSubmit`** fires when the user submits a prompt, before Claude processes it. It can add context, validate the prompt or block it.",
+     "tokens": 5551,
+     "seconds": 12.2,
+     "anchors": true,
+     "load1": "15.77",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 10315,
+      "cache_read_input_tokens": 30327,
+      "output_tokens": 259
+     },
+     "cost_usd": 0.047022299999999996,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "- **Before a tool call executes:** `PreToolUse`. It can block the call, and matchers filter by tool name.\n- **When the user submits a prompt:** `UserPromptSubmit`. It fires before Claude processes the prompt and doesn't support matchers.\n\nOnly the first 100,000 of the page's roughly 302,000 characters were read, but both events were described in that part.",
+     "tokens": 328,
+     "seconds": 7.1,
+     "anchors": true,
+     "load1": "12.38",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1277,
+      "cache_read_input_tokens": 5745,
+      "output_tokens": 255
+     },
+     "cost_usd": 0.012456000000000002,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "`PreToolUse` fires before a tool call executes, and it can block the call. `UserPromptSubmit` fires when a prompt is submitted, before Claude processes it.",
+     "tokens": 349376,
+     "seconds": 10.42,
+     "anchors": true,
+     "load1": "21.35",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "`PreToolUse` fires before a tool call executes (and can block it), and `UserPromptSubmit` fires when a prompt is submitted, before Claude processes it.",
+     "tokens": 83104,
+     "seconds": 6.96,
+     "anchors": true,
+     "load1": "20.64",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "`PreToolUse` fires before a tool call executes (and can block it). `UserPromptSubmit` fires when a prompt is submitted, before Claude processes it.",
+     "tokens": 357686,
+     "seconds": 3.95,
+     "anchors": true,
+     "load1": "15.03",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "`PreToolUse` fires before a tool call executes (and can block it), and `UserPromptSubmit` fires when a prompt is submitted, before Claude processes it.",
+     "tokens": 76614,
+     "seconds": 9.69,
+     "anchors": true,
+     "load1": "36.48",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "`PreToolUse` fires after Claude creates tool parameters and before the tool call is processed. `UserPromptSubmit` fires when a prompt is submitted, before Claude processes it.",
+     "tokens": 41466,
+     "seconds": 0.95,
+     "anchors": true,
+     "load1": "15.16",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "f04-docs-renovate": {
+   "kind": "doc",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't find the default value on that page. The page is about 400K characters, so I extracted the `prHourlyLimit` section piece by piece. It has the description and a tip, but no default value appears in the pieces I retrieved.\n\nThe section says: \"Rate limit PRs to maximum x created per hour. 0 means no limit.\" It also says the setting limits the rate of PR creation, not the number of open PRs, and applies per repository.\n\nI tried to get the default through other routes: a targeted query, a search, and the research agent. All of them failed with API errors. I haven't read the entire page, ",
+     "tokens": 2023,
+     "seconds": 87.0,
+     "anchors": true,
+     "load1": "24.88",
+     "tool_calls": 13,
+     "usage": {
+      "input_tokens": 26,
+      "cache_creation_input_tokens": 7786,
+      "cache_read_input_tokens": 494216,
+      "output_tokens": 3032
+     },
+     "cost_usd": 0.11107059999999999,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "The default value of `prHourlyLimit` is **2**, according to the Renovate configuration docs. It caps how many PRs Renovate creates per hour in each repository, and `0` means no limit. It limits the rate of PR creation, not the number of PRs open at once.",
+     "tokens": 643,
+     "seconds": 11.8,
+     "anchors": true,
+     "load1": "15.43",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 2194,
+      "cache_read_input_tokens": 30316,
+      "output_tokens": 197
+     },
+     "cost_usd": 0.0139186,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "Renovate's `prHourlyLimit` option defaults to **2**. The page's option table for it lists `default | 2`.",
+     "tokens": 307,
+     "seconds": 12.8,
+     "anchors": false,
+     "load1": "11.87",
+     "tool_calls": 3,
+     "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 1463,
+      "cache_read_input_tokens": 13092,
+      "output_tokens": 433
+     },
+     "cost_usd": 0.022829799999999997,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "The default value of `prHourlyLimit` is **2**. It caps how many PRs Renovate creates per hourly period (`:00` through `:59`) on a per-repository basis, and a value of 0 means no limit.",
+     "tokens": 88148,
+     "seconds": 12.47,
+     "anchors": true,
+     "load1": "20.26",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The default value of `prHourlyLimit` is `2`. It limits Renovate to creating at most that many PRs per hourly period (`:00` through `:59`), enforced per repository, and `0` means no limit.",
+     "tokens": 95573,
+     "seconds": 8.56,
+     "anchors": true,
+     "load1": "21.63",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The default value of `prHourlyLimit` is **2**. It rate-limits Renovate to creating at most that many PRs per hourly period, and `0` means no limit.",
+     "tokens": 106594,
+     "seconds": 9.79,
+     "anchors": true,
+     "load1": "15.51",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The default value of `prHourlyLimit` is **2**. It rate-limits Renovate to creating at most that many PRs per hourly period (`:00` through `:59`), and a value of 0 means no limit.",
+     "tokens": 82158,
+     "seconds": 13.72,
+     "anchors": true,
+     "load1": "37.35",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "The default value of `prHourlyLimit` is `2`, meaning Renovate creates at most 2 PRs per hourly period (`:00` through `:59`) per repository. Setting it to `0` means no limit.",
+     "tokens": 76578,
+     "seconds": 1.24,
+     "anchors": true,
+     "load1": "15.16",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "f05-docs-blender": {
+   "kind": "doc",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't confirm the default from the page, so I can't give you a value from the tools. The page loaded, but it is about 180,000 characters. Its markdown was too large to return inline. The targeted-query and summary extractions failed, and the search and agent tools returned errors. I also had no shell or file-read tool to open the saved copy of the page.",
+     "tokens": 882,
+     "seconds": 30.6,
+     "anchors": false,
+     "load1": "18.36",
+     "tool_calls": 9,
+     "usage": {
+      "input_tokens": 20,
+      "cache_creation_input_tokens": 5063,
+      "cache_read_input_tokens": 372420,
+      "output_tokens": 1805
+     },
+     "cost_usd": 0.0757192,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "The default value of `size` is **2.0**. The page lists the signature as `bpy.ops.mesh.primitive_cube_add(*, size=2.0, calc_uvs=True, enter_editmode=False, align='WORLD', ...)`, and `size` is a float in the range [0, inf].",
+     "tokens": 2076,
+     "seconds": 19.6,
+     "anchors": true,
+     "load1": "14.25",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 5375,
+      "cache_read_input_tokens": 48209,
+      "output_tokens": 408
+     },
+     "cost_usd": 0.0305481,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The default `size` is **2.0**, according to the search result. I couldn't read the page you gave me directly because the fetch returned HTTP 403, so this comes from the search tool's summary of the docs, not from the page text. That summary gives the signature as `primitive_cube_add(*, size=2.0, calc_uvs=True, enter_editmode=False, align='WORLD', location=(0.0, 0.0, 0.0), rotation=(0.0, 0.0, 0.0), scale=(0.0, 0.0, 0.0))`.\n\nSources:\n- [Mesh Operators - Blender Python API (current)](https://docs.blender.org/api/current/bpy.ops.mesh.html)\n- [Mesh Operators - Blender Python API (4.2)](https://docs",
+     "tokens": 601,
+     "seconds": 12.2,
+     "anchors": true,
+     "load1": "11.17",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 2040,
+      "cache_read_input_tokens": 9204,
+      "output_tokens": 832
+     },
+     "cost_usd": 0.053587600000000006,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 4
+     },
+     "score": 4.67
+    },
+    "reader-crawl4ai": {
+     "answer": "The default value of `size` in `bpy.ops.mesh.primitive_cube_add` is `2.0`. The page lists it as `size (float) – Size, (in [0, inf], optional)`, with the signature `primitive_cube_add(*, size=2.0, calc_uvs=True, ...)`.",
+     "tokens": 41757,
+     "seconds": 7.42,
+     "anchors": true,
+     "load1": "19.96",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The default value of `size` in `bpy.ops.mesh.primitive_cube_add` is `2.0` (valid range \\[0, inf\\], optional), per the signature `primitive_cube_add(*, size=2.0, calc_uvs=True, enter_editmode=False, align='WORLD', ...)`.",
+     "tokens": 42722,
+     "seconds": 3.25,
+     "anchors": true,
+     "load1": "21.76",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The default value of `size` for `bpy.ops.mesh.primitive_cube_add` is `2.0`. The signature on the page reads `primitive_cube_add(*, size=2.0, calc_uvs=True, ...)`, and the parameter is documented as \"Size, (in [0, inf], optional)\".",
+     "tokens": 26464,
+     "seconds": 16.63,
+     "anchors": true,
+     "load1": "17.20",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The default value of `size` for `bpy.ops.mesh.primitive_cube_add` is `2.0` (documented as \"Size, (in [0, inf], optional)\").",
+     "tokens": 43434,
+     "seconds": 7.96,
+     "anchors": true,
+     "load1": "38.57",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "The default value of `size` for `bpy.ops.mesh.primitive_cube_add` is `2.0`. The page lists it as `size=2.0`, described as \"Size, (in [0, inf], optional)\".",
+     "tokens": 28762,
+     "seconds": 1.8,
+     "anchors": false,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "f06-raw-readme": {
+   "kind": "page",
+   "arms": {
+    "agent-F": {
+     "answer": "The uv README claims uv is **10-100x faster than `pip`**. It says this in the Highlights list and repeats it in the pip interface section (\"experience a 10-100x speedup\" with `uv pip`). The Highlights entry links to the project's BENCHMARKS.md.",
+     "tokens": 2646,
+     "seconds": 5.0,
+     "anchors": true,
+     "load1": "16.24",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 6412,
+      "cache_read_input_tokens": 70112,
+      "output_tokens": 209
+     },
+     "cost_usd": 0.034887299999999996,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The uv README claims uv is **10-100x faster than `pip`**. It says this in the Highlights list and again in the pip interface section, where it describes a \"10-100x speedup\" with `uv pip`. The Highlights entry links to a BENCHMARKS.md file, which I didn't open.",
+     "tokens": 2787,
+     "seconds": 5.5,
+     "anchors": true,
+     "load1": "13.68",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 5860,
+      "cache_read_input_tokens": 30632,
+      "output_tokens": 186
+     },
+     "cost_usd": 0.0285023,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The uv README claims uv is 10-100x faster than pip. It also says you can \"experience a 10-100x speedup\" when using the `uv pip` interface.",
+     "tokens": 40,
+     "seconds": 5.7,
+     "anchors": true,
+     "load1": "12.44",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 525,
+      "cache_read_input_tokens": 6049,
+      "output_tokens": 175
+     },
+     "cost_usd": 0.0051917000000000005,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "The README claims uv is \"10-100x faster than `pip`.\" It repeats the figure in the pip interface section, saying migrating via `uv pip` gives \"a 10-100x speedup.\" The README also links to a BENCHMARKS.md file for the details.",
+     "tokens": 2466,
+     "seconds": 0.53,
+     "anchors": true,
+     "load1": "23.23",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The README claims uv is \"10-100x faster\" than `pip`. It repeats this in the pip interface section, saying users can get \"a 10-100x speedup\" with the `uv pip` interface.",
+     "tokens": 2463,
+     "seconds": 0.42,
+     "anchors": true,
+     "load1": "22.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The README claims uv is \"10-100x faster than `pip`\" (linking to a BENCHMARKS.md file). It repeats this in the pip interface section, saying users can experience \"a 10-100x speedup\" with the `uv pip` interface.",
+     "tokens": 2488,
+     "seconds": 0.46,
+     "anchors": true,
+     "load1": "19.06",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The README claims uv is \"10-100x faster than `pip`\" (linking to its BENCHMARKS.md). It repeats this in the pip interface section, saying users get \"a 10-100x speedup\" when using the `uv pip` interface.",
+     "tokens": 2463,
+     "seconds": 0.08,
+     "anchors": true,
+     "load1": "38.45",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "The README claims uv is \"10-100x faster than `pip`\" (linking to a benchmarks page). It also repeats this figure in the pip interface section, saying users can expect a \"10-100x speedup\" with the `uv pip` interface.",
+     "tokens": 2120,
+     "seconds": 0.06,
+     "anchors": true,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "f07-arxiv-abs": {
+   "kind": "page",
+   "arms": {
+    "agent-F": {
+     "answer": "**Title:** \"Attention Is All You Need\" (arXiv:1706.03762)\n\n**Authors:** Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.",
+     "tokens": 3715,
+     "seconds": 5.4,
+     "anchors": true,
+     "load1": "16.22",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 8392,
+      "cache_read_input_tokens": 69789,
+      "output_tokens": 222
+     },
+     "cost_usd": 0.0430413,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "**Title:** \"Attention Is All You Need\" (arXiv:1706.03762)\n\n**Authors:** Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.",
+     "tokens": 2656,
+     "seconds": 8.3,
+     "anchors": true,
+     "load1": "13.47",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 6011,
+      "cache_read_input_tokens": 30310,
+      "output_tokens": 195
+     },
+     "cost_usd": 0.0293309,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The paper is titled **\"Attention Is All You Need.\"** Its authors are Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.\n\nSource: https://arxiv.org/abs/1706.03762",
+     "tokens": 45,
+     "seconds": 5.2,
+     "anchors": true,
+     "load1": "12.81",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 839,
+      "cache_read_input_tokens": 5729,
+      "output_tokens": 228
+     },
+     "cost_usd": 0.0071643,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "The paper is titled **\"Attention Is All You Need\"** (arXiv:1706.03762). Its authors are Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.",
+     "tokens": 1717,
+     "seconds": 0.79,
+     "anchors": true,
+     "load1": "23.23",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The paper is titled **\"Attention Is All You Need\"** (arXiv:1706.03762). Its authors are Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.",
+     "tokens": 2294,
+     "seconds": 2.6,
+     "anchors": true,
+     "load1": "22.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The paper is titled **\"Attention Is All You Need\"** (arXiv:1706.03762). Its authors are Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.",
+     "tokens": 2526,
+     "seconds": 3.0,
+     "anchors": true,
+     "load1": "19.06",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The paper is titled \"Attention Is All You Need\" (arXiv:1706.03762). Its authors are Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Lukasz Kaiser, and Illia Polosukhin.",
+     "tokens": 2026,
+     "seconds": 3.75,
+     "anchors": true,
+     "load1": "38.45",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "The title is \"Attention Is All You Need.\" The page text does not list the authors. It only says the submission came from Llion Jones (the person who submitted it), which isn't the same as a full author list.",
+     "tokens": 727,
+     "seconds": 0.09,
+     "anchors": true,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 2,
+      "complete": 1,
+      "supported": 5
+     },
+     "score": 2.67
+    }
+   }
+  },
+  "f08-arxiv-pdf": {
+   "kind": "pdf",
+   "arms": {
+    "agent-F": {
+     "answer": "The big Transformer reaches **28.4 BLEU** on the WMT 2014 English-to-German task. The paper (Table 2 and Section 6.1) calls this a new state of the art, ahead of the best earlier models, including ensembles, by more than 2.0 BLEU. It was trained for 3.5 days on 8 P100 GPUs.",
+     "tokens": 7213,
+     "seconds": 8.8,
+     "anchors": true,
+     "load1": "15.73",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 12936,
+      "cache_read_input_tokens": 105915,
+      "output_tokens": 446
+     },
+     "cost_usd": 0.0669427,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The big Transformer reaches **28.4 BLEU** on the WMT 2014 English-to-German task. The paper's abstract, Table 2 and Section 6.1 all give this figure, and it beats the previous best results, including ensembles, by more than 2 BLEU. The base model scores 27.3.",
+     "tokens": 2250,
+     "seconds": 10.4,
+     "anchors": true,
+     "load1": "13.35",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 4780,
+      "cache_read_input_tokens": 30327,
+      "output_tokens": 248
+     },
+     "cost_usd": 0.024775900000000003,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The big Transformer reaches **28.4 BLEU** on WMT 2014 English-to-German. That is the figure in the abstract on the arXiv page (arxiv.org/abs/1706.03762). The PDF itself came back as unreadable binary, so I couldn't check it against the paper's results table. The abstract also doesn't use the label \"big Transformer.\"\n\nSources:\n- https://arxiv.org/abs/1706.03762",
+     "tokens": 196,
+     "seconds": 11.3,
+     "anchors": true,
+     "load1": "12.74",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 1228,
+      "cache_read_input_tokens": 9292,
+      "output_tokens": 402
+     },
+     "cost_usd": 0.0181141,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 3
+     },
+     "score": 4.33
+    },
+    "reader-crawl4ai": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 0.28,
+     "anchors": false,
+     "load1": "23.23",
+     "ok": false,
+     "error": "RuntimeError: Blocked by anti-bot protection: Structural: minimal_text, no_content_elements (174 bytes, 0 chars visible)",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-firecrawl": {
+     "answer": "The big Transformer model reaches **28.4 BLEU** on the WMT 2014 English-to-German task. This is a new state of the art, beating the best previously reported models (including ensembles) by more than 2.0 BLEU, after 3.5 days of training on 8 P100 GPUs.",
+     "tokens": 9929,
+     "seconds": 2.39,
+     "anchors": true,
+     "load1": "22.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The big Transformer reaches **28.4 BLEU** on WMT 2014 English-to-German, a new state of the art. That beats the best previously reported models, including ensembles, by more than 2.0 BLEU. Training took 3.5 days on 8 P100 GPUs.",
+     "tokens": 10184,
+     "seconds": 4.99,
+     "anchors": true,
+     "load1": "18.74",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The big Transformer reaches **28.4 BLEU** on WMT 2014 English-to-German, a new state of the art that beats the previous best results, including ensembles, by more than 2.0 BLEU. It was trained for 3.5 days on 8 P100 GPUs (Table 2 and Section 6.1).",
+     "tokens": 12391,
+     "seconds": 5.09,
+     "anchors": true,
+     "load1": "37.37",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 0.0,
+     "anchors": false,
+     "load1": "14.98",
+     "ok": false,
+     "error": "RuntimeError: trafilatura reads HTML only",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "f09-json-crossref": {
+   "kind": "json",
+   "arms": {
+    "agent-F": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled **\"Deep learning\"**. It was published in **Nature**, in volume 521, issue 7553, pages 436–444, on 28 May 2015. The authors are Yann LeCun, Yoshua Bengio and Geoffrey Hinton.",
+     "tokens": 11076,
+     "seconds": 6.4,
+     "anchors": true,
+     "load1": "15.22",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 24084,
+      "cache_read_input_tokens": 69800,
+      "output_tokens": 213
+     },
+     "cost_usd": 0.1057238,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled **\"Deep learning\"**, by Yann LeCun, Yoshua Bengio and Geoffrey Hinton. It was published in **Nature** (volume 521, issue 7553, pages 436–444, 2015), according to the Crossref record.",
+     "tokens": 11240,
+     "seconds": 8.7,
+     "anchors": true,
+     "load1": "13.62",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 23574,
+      "cache_read_input_tokens": 30318,
+      "output_tokens": 186
+     },
+     "cost_usd": 0.0994211,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled \"Deep learning\" and was published in the journal *Nature*. I got both from the Crossref API record.",
+     "tokens": 22,
+     "seconds": 5.6,
+     "anchors": true,
+     "load1": "12.52",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 790,
+      "cache_read_input_tokens": 5736,
+      "output_tokens": 166
+     },
+     "cost_usd": 0.0075324,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled \"Deep learning,\" by Yann LeCun, Yoshua Bengio, and Geoffrey Hinton. It was published in *Nature* (volume 521, issue 7553, pages 436-444) on 27 May 2015, with the print date 28 May 2015.",
+     "tokens": 10144,
+     "seconds": 1.33,
+     "anchors": true,
+     "load1": "23.23",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled \"Deep learning\" (by Yann LeCun, Yoshua Bengio, and Geoffrey Hinton). It was published in *Nature*, volume 521, issue 7553, pages 436–444, on 27 May 2015 online (28 May 2015 in print).",
+     "tokens": 10144,
+     "seconds": 2.23,
+     "anchors": true,
+     "load1": "28.43",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled \"Deep learning\" by Yann LeCun, Yoshua Bengio, and Geoffrey Hinton. It was published in *Nature* (volume 521, issue 7553, pages 436-444), first online 27 May 2015.",
+     "tokens": 10164,
+     "seconds": 1.94,
+     "anchors": true,
+     "load1": "18.68",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The work with DOI 10.1038/nature14539 is titled \"Deep learning,\" by Yann LeCun, Yoshua Bengio, and Geoffrey Hinton. It was published in *Nature* (volume 521, issue 7553, pages 436–444), first online on 27 May 2015.",
+     "tokens": 10143,
+     "seconds": 3.97,
+     "anchors": true,
+     "load1": "35.42",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 0.8,
+     "anchors": false,
+     "load1": "14.98",
+     "ok": false,
+     "error": "RuntimeError: no content extracted",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "f10-support-apple": {
+   "kind": "page",
+   "arms": {
+    "agent-F": {
+     "answer": "From your Home Screen, swipe left until you reach the App Library, where your apps are sorted automatically into categories. You can tap the search field there to find a specific app. This comes from Apple's support page (support.apple.com/en-au/108324).",
+     "tokens": 1654,
+     "seconds": 7.3,
+     "anchors": true,
+     "load1": "14.88",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 4525,
+      "cache_read_input_tokens": 69796,
+      "output_tokens": 182
+     },
+     "cost_usd": 0.0271016,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "From your Home Screen, swipe left until you see the App Library. Your apps are sorted there into categories automatically, and you can tap the search field to look for a specific app.",
+     "tokens": 1411,
+     "seconds": 5.5,
+     "anchors": true,
+     "load1": "13.81",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3352,
+      "cache_read_input_tokens": 30316,
+      "output_tokens": 131
+     },
+     "cost_usd": 0.0178901,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "On an iPhone running iOS 14 or later, you reach the App Library by swiping left on your Home Screen until you see it. The page says: \"From your Home Screen, swipe left until you see the App Library.\"",
+     "tokens": 37,
+     "seconds": 5.9,
+     "anchors": true,
+     "load1": "11.91",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 800,
+      "cache_read_input_tokens": 5734,
+      "output_tokens": 177
+     },
+     "cost_usd": 0.006098500000000001,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "From your Home Screen, swipe left until you see the App Library. Your apps are automatically sorted into categories there, and you can tap the search field to find a specific app.",
+     "tokens": 886,
+     "seconds": 3.15,
+     "anchors": true,
+     "load1": "23.23",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "From your Home Screen, swipe left until you see the App Library. Your apps are automatically sorted into categories there (for example, social apps under \"Social\"), and you can tap the search field to find a specific app.",
+     "tokens": 1207,
+     "seconds": 2.05,
+     "anchors": true,
+     "load1": "28.43",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "From your Home Screen, swipe left until you see the App Library. Your apps are automatically sorted into categories there, and you can tap the search field to find a specific app.",
+     "tokens": 5421,
+     "seconds": 4.9,
+     "anchors": true,
+     "load1": "18.68",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "From your Home Screen, swipe left until you see the App Library. Your apps are automatically sorted into categories there, and you can tap the search field to find a specific app.",
+     "tokens": 1072,
+     "seconds": 0.54,
+     "anchors": true,
+     "load1": "34.02",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "From your Home Screen, swipe left until you see the App Library. Your apps are automatically sorted into categories there, and you can also tap the search field to find a specific app.",
+     "tokens": 735,
+     "seconds": 0.08,
+     "anchors": true,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "f11-js-docs": {
+   "kind": "js",
+   "arms": {
+    "agent-F": {
+     "answer": "The first flagship model listed is **Grok 4.7** (`grok-4.7`). According to the page, it has:\n- **Context window:** 500k tokens\n- **Input price:** $2.00 per 1M tokens\n- **Output price:** $6.00 per 1M tokens",
+     "tokens": 2259,
+     "seconds": 8.4,
+     "anchors": true,
+     "load1": "14.73",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 6189,
+      "cache_read_input_tokens": 69802,
+      "output_tokens": 196
+     },
+     "cost_usd": 0.033837,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The first model the page lists, Grok 4.7 (`grok-4.7`), has these specs:\n- **Context window:** 500k tokens\n- **Input price:** $2.00 per 1M tokens\n- **Output price:** $6.00 per 1M tokens",
+     "tokens": 1438,
+     "seconds": 10.8,
+     "anchors": true,
+     "load1": "13.75",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3755,
+      "cache_read_input_tokens": 30324,
+      "output_tokens": 164
+     },
+     "cost_usd": 0.0198332,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The page doesn't give those figures. The first model it lists is grok-4.7, under the Code API, described as a coding model for agentic coding with Grok Build. It doesn't state a context window or input and output prices, and instead links to separate Models and Pricing pages.",
+     "tokens": 85,
+     "seconds": 6.2,
+     "anchors": false,
+     "load1": "11.76",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 872,
+      "cache_read_input_tokens": 5742,
+      "output_tokens": 197
+     },
+     "cost_usd": 0.006548900000000001,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-crawl4ai": {
+     "answer": "The first model listed, Grok 4.7 (`grok-4.7`), has a 500k-token context window. Pricing is $2.00 per 1M input tokens and $6.00 per 1M output tokens.",
+     "tokens": 1184,
+     "seconds": 2.69,
+     "anchors": true,
+     "load1": "22.41",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The first-listed flagship model, Grok 4.7 (`grok-4.7`), has a 500k-token context window. Input costs $2.00 per 1M tokens and output costs $6.00 per 1M tokens.",
+     "tokens": 1541,
+     "seconds": 3.46,
+     "anchors": true,
+     "load1": "28.43",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The first flagship model listed is Grok 4.7 (`grok-4.7`). It has a 500k-token context window, with input priced at $2.00 per 1M tokens and output at $6.00 per 1M tokens.",
+     "tokens": 4635,
+     "seconds": 5.1,
+     "anchors": true,
+     "load1": "18.86",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "The first model listed, Grok 4.7 (`grok-4.7`), has a 500k-token context window. It costs $2.00 per 1M input tokens and $6.00 per 1M output tokens.",
+     "tokens": 1007,
+     "seconds": 10.78,
+     "anchors": true,
+     "load1": "34.02",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "The first-listed flagship model, Grok 4.7, has a 500k-token context window. Its pricing is $2.00 per 1M input tokens and $6.00 per 1M output tokens.",
+     "tokens": 355,
+     "seconds": 1.02,
+     "anchors": true,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "f12-faq": {
+   "kind": "page",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't confirm this from the page. The scrape of https://grapheneos.org/faq succeeded, but the targeted-query feature failed twice (\"Query generation failed\"). The full-page markdown was about 107k characters and got saved to a file that I have no tool to read. Two web searches also failed with \"Invalid request body\".\n\nI won't answer from memory, so I can't give you the manufacturer from the page text. I could try a narrower route, such as the agent tool or scraping a smaller page like grapheneos.org/faq#supported-devices, if you want.",
+     "tokens": 1154,
+     "seconds": 18.6,
+     "anchors": false,
+     "load1": "15.30",
+     "tool_calls": 6,
+     "usage": {
+      "input_tokens": 14,
+      "cache_creation_input_tokens": 4774,
+      "cache_read_input_tokens": 257144,
+      "output_tokens": 1163
+     },
+     "cost_usd": 0.056638299999999996,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "GrapheneOS officially supports Google's Pixel devices. The FAQ excerpt I retrieved doesn't name Google directly. It says current device requirements are met by \"Pixel 8 (shiba) through Pixel 10a (stallion)\" and refers to \"Pixels\" as the devices it supports now. The \"Which devices are supported?\" section itself was cut from what I got back.",
+     "tokens": 2314,
+     "seconds": 7.1,
+     "anchors": true,
+     "load1": "13.45",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 4284,
+      "cache_read_input_tokens": 30309,
+      "output_tokens": 351
+     },
+     "cost_usd": 0.0238178,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 3
+     },
+     "score": 4.33
+    },
+    "agent-W": {
+     "answer": "GrapheneOS officially supports only **Google Pixel** devices. The FAQ lists Pixel models from the 6a through the 10 series, including the Fold and Tablet, as having official production support. I read only the first 100,000 of the page's 106,778 characters, so the last part wasn't checked.",
+     "tokens": 192,
+     "seconds": 7.4,
+     "anchors": true,
+     "load1": "11.14",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1078,
+      "cache_read_input_tokens": 5726,
+      "output_tokens": 215
+     },
+     "cost_usd": 0.010775700000000001,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "GrapheneOS officially supports only Google Pixel devices, from the Pixel 6a through the Pixel 10 series, including the Pixel Fold and Pixel Tablet. It also provides extended support for the Pixel 6 and 6 Pro. Other devices are only supported at a source level, not with official builds.",
+     "tokens": 25686,
+     "seconds": 0.64,
+     "anchors": true,
+     "load1": "21.66",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "GrapheneOS officially supports only Google Pixel devices. The official production list runs from the Pixel 6a through the Pixel 10 series, including the Pixel Fold and Pixel Tablet, with extended support for the Pixel 6 and 6 Pro. The page recommends the Pixel 8 and later because they get a 7-year minimum support guarantee and hardware memory tagging.",
+     "tokens": 26239,
+     "seconds": 1.17,
+     "anchors": true,
+     "load1": "29.03",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "GrapheneOS officially supports only Google Pixel devices. The list covers the Pixel 6a through Pixel 10a, plus the Pixel Fold, Pixel Tablet, and the Pixel 10 Pro Fold. Pixel 6 and 6 Pro get extended support beyond end-of-life.",
+     "tokens": 27206,
+     "seconds": 1.74,
+     "anchors": true,
+     "load1": "19.20",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "GrapheneOS officially supports only Google Pixel devices, from the Pixel 6a through the Pixel 10a, plus the Pixel Fold and Pixel Tablet. Extended support (past end-of-life) is also given to the Pixel 6 and 6 Pro. The page recommends Pixel 8 and later for their 7-year support guarantee and hardware memory tagging.",
+     "tokens": 26815,
+     "seconds": 0.79,
+     "anchors": true,
+     "load1": "37.86",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "GrapheneOS officially supports Google Pixel devices only, from the Pixel 6a through the Pixel 10a (including the Pixel Fold and Pixel Tablet). It also offers extended support for the Pixel 6 and Pixel 6 Pro, which are past end-of-life from the manufacturer. Older Nexus devices and one Samsung Galaxy S4 appear only in the list of end-of-life devices that are no longer supported.",
+     "tokens": 17673,
+     "seconds": 0.19,
+     "anchors": true,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "w01-gov-bot-manager": {
+   "kind": "walled",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't read the page, so I can't confirm the answer from it. The ATO site returned \"Access Denied\" (HTTP 403) on both scrape attempts, and my web searches for a fallback source failed with \"Invalid request body\" errors.\n\nI'd rather not answer from memory, since you asked about the page's contents. You could open the page directly or paste its tax rates table here, and I'll answer from that.",
+     "tokens": 451,
+     "seconds": 11.9,
+     "anchors": false,
+     "load1": "17.93",
+     "tool_calls": 6,
+     "usage": {
+      "input_tokens": 12,
+      "cache_creation_input_tokens": 3498,
+      "cache_read_input_tokens": 217344,
+      "output_tokens": 951
+     },
+     "cost_usd": 0.0453946,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "For the 2026–27 income year, the ATO page lists a marginal rate of **30c for each $1 over $45,000** on taxable income between $45,001 and $135,000, with a base of $4,020 at $45,000. The tax-free threshold is **$18,200**, so income from $0 to $18,200 is taxed at nil.\n\nThese rates don't include the 2% Medicare levy. The 2025–26 and 2024–25 tables also show 30c for this bracket and the same $18,200 threshold.",
+     "tokens": 5776,
+     "seconds": 30.7,
+     "anchors": true,
+     "load1": "13.02",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 12838,
+      "cache_read_input_tokens": 30353,
+      "output_tokens": 261
+     },
+     "cost_usd": 0.0571395,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "I couldn't open the page directly (it returned 403), so this comes from ATO search-result excerpts. For residents, income between $45,001 and $135,000 is taxed at 30c for each $1 over $45,000, plus $4,020 (2025–26 figures). The tax-free threshold is $18,200, and these rates don't include the 2% Medicare levy. The excerpts were partly garbled, so check the live page to confirm.\n\nSources:\n- [ATO: Tax rates – Australian residents](https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents)",
+     "tokens": 877,
+     "seconds": 14.9,
+     "anchors": true,
+     "load1": "10.99",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 2543,
+      "cache_read_input_tokens": 9243,
+      "output_tokens": 566
+     },
+     "cost_usd": 0.07329250000000001,
+     "scores": {
+      "correct": 4,
+      "complete": 5,
+      "supported": 3
+     },
+     "score": 4.0
+    },
+    "reader-crawl4ai": {
+     "answer": "For 2025–26 and 2026–27, the rate on taxable income between $45,001 and $135,000 is 30c for each $1 over $45,000 (plus $4,288 in 2025–26, or $4,020 in 2026–27). The tax-free threshold is $18,200, with nil tax on income from 0 to $18,200. These rates exclude the 2% Medicare levy.",
+     "tokens": 5846,
+     "seconds": 2.38,
+     "anchors": true,
+     "load1": "21.66",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The page returned an \"Access Denied\" error (Reference #18.866e3817.1795998328.d239209e), so it contains no tax rate information. I can't state the marginal rate or tax-free threshold from this text. Retrying the ATO page from a different source or accessing it directly in a browser would be needed to get the figures.",
+     "tokens": 65,
+     "seconds": 1.11,
+     "anchors": false,
+     "load1": "29.03",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-jina": {
+     "answer": "Taxable income between $45,001 and $135,000 is taxed at 30c for each $1 over $45,000 (plus $4,020 base) for 2026–27, and the same 30c rate applies in 2025–26 and 2024–25 (with a $4,288 base). The tax-free threshold is $18,200, so income from $0 to $18,200 is taxed at nil. These rates exclude the 2% Medicare levy.",
+     "tokens": 8011,
+     "seconds": 6.04,
+     "anchors": true,
+     "load1": "19.74",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "For 2026–27 (and 2024–25 and 2025–26 as well), taxable income between $45,001 and $135,000 is taxed at 30c for each $1 over $45,000, plus $4,020 in 2026–27 (or $4,288 in earlier years). The tax-free threshold is $18,200 (nil tax on income from $0 to $18,200). These rates exclude the 2% Medicare levy.",
+     "tokens": 5323,
+     "seconds": 22.58,
+     "anchors": true,
+     "load1": "37.86",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "For taxable income between $45,001 and $135,000, the marginal rate is 30c for each $1 over $45,000 (for both 2024–25 through 2026–27), with tax of $4,020 plus that amount in 2026–27 ($4,288 in 2025–26 and 2024–25). The tax-free threshold is $18,200, with income up to that amount taxed at nil. These rates exclude the 2% Medicare levy.",
+     "tokens": 4821,
+     "seconds": 0.24,
+     "anchors": true,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "w02-video-watch": {
+   "kind": "walled",
+   "arms": {
+    "agent-F": {
+     "answer": "The video is titled **\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\"**. The Rick Astley channel (@RickAstleyYT) published it.",
+     "tokens": 7676,
+     "seconds": 8.3,
+     "anchors": true,
+     "load1": "18.32",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 18598,
+      "cache_read_input_tokens": 69798,
+      "output_tokens": 183
+     },
+     "cost_usd": 0.0834289,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The video is titled \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\". It was published by the Rick Astley channel (@RickAstleyYT).",
+     "tokens": 1303,
+     "seconds": 25.9,
+     "anchors": true,
+     "load1": "23.01",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 3868,
+      "cache_read_input_tokens": 30317,
+      "output_tokens": 179
+     },
+     "cost_usd": 0.0205683,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The page title is \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\". The fetched content didn't name the publishing channel, so I can't confirm it from the page.",
+     "tokens": 57,
+     "seconds": 7.2,
+     "anchors": true,
+     "load1": "10.62",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 837,
+      "cache_read_input_tokens": 5735,
+      "output_tokens": 179
+     },
+     "cost_usd": 0.006261899999999999,
+     "scores": {
+      "correct": 3,
+      "complete": 2,
+      "supported": 5
+     },
+     "score": 3.33
+    },
+    "reader-crawl4ai": {
+     "answer": "The video is titled \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\", and it was published by the Rick Astley channel (https://www.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw).",
+     "tokens": 266,
+     "seconds": 3.71,
+     "anchors": true,
+     "load1": "21.66",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-firecrawl": {
+     "answer": "The title is \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\". The page text doesn't name the channel that published it, so I can't state that from the text provided.",
+     "tokens": 30,
+     "seconds": 3.03,
+     "anchors": true,
+     "load1": "29.83",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 3,
+      "complete": 2,
+      "supported": 5
+     },
+     "score": 3.33
+    },
+    "reader-jina": {
+     "answer": "The title is \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\". The extracted text doesn't name the channel that published it; it only shows YouTube's footer links, so I can't confirm the channel from this page.",
+     "tokens": 271,
+     "seconds": 1.18,
+     "anchors": true,
+     "load1": "19.28",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 3,
+      "complete": 2,
+      "supported": 5
+     },
+     "score": 3.33
+    },
+    "reader-supacrawl": {
+     "answer": "The video is \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\", published by the Rick Astley channel (@RickAstleyYT, 4.56m subscribers).",
+     "tokens": 3604,
+     "seconds": 9.6,
+     "anchors": true,
+     "load1": "37.01",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-trafilatura": {
+     "answer": "The page text doesn't contain the answer. It includes only YouTube's footer links (About, Press, Copyright, Terms, Privacy, etc.), with no video title or channel name.",
+     "tokens": 36,
+     "seconds": 1.02,
+     "anchors": false,
+     "load1": "14.98",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "w03-pmc-article": {
+   "kind": "walled",
+   "arms": {
+    "agent-F": {
+     "answer": "The PMC page itself was blocked by a cookie wall, so I took this from NCBI's metadata record for PMC3037419 instead.\n\n- **Title:** \"Gene ontology: tool for the unification of biology. The Gene Ontology Consortium.\"\n- **Authors:** The record lists no single author. It credits 20 authors, led by M. Ashburner, C. A. Ball, J. A. Blake and D. Botstein, and it is published under the Gene Ontology Consortium name. It appeared in *Nature Genetics* in May 2000.",
+     "tokens": 1006,
+     "seconds": 16.9,
+     "anchors": true,
+     "load1": "21.02",
+     "tool_calls": 8,
+     "usage": {
+      "input_tokens": 16,
+      "cache_creation_input_tokens": 5031,
+      "cache_read_input_tokens": 290257,
+      "output_tokens": 1170
+     },
+     "cost_usd": 0.061183600000000005,
+     "scores": {
+      "correct": 4,
+      "complete": 5,
+      "supported": 4
+     },
+     "score": 4.33
+    },
+    "agent-S": {
+     "answer": "I couldn't read the PMC page itself. Every scrape came back empty because the site served a bot challenge.\n\nA search for the ID, PMC3037419, returned a Europe PMC listing titled \"Gene ontology: tool for the unification of biology. The Gene Ontology ...\" The title is cut off in the result. That listing gave no author, and I didn't open it, so I can't tell you who the author is from what I retrieved. I could scrape the Europe PMC page next to try to get the author.",
+     "tokens": 1605,
+     "seconds": 36.5,
+     "anchors": true,
+     "load1": "36.79",
+     "tool_calls": 5,
+     "usage": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 4248,
+      "cache_read_input_tokens": 80576,
+      "output_tokens": 853
+     },
+     "cost_usd": 0.033862500000000004,
+     "scores": {
+      "correct": 2,
+      "complete": 2,
+      "supported": 5
+     },
+     "score": 3.0
+    },
+    "agent-W": {
+     "answer": "The article is **\"Gene Ontology: tool for the unification of biology.\"** Its author is listed as The Gene Ontology Consortium. The page names 20 individual authors, including Michael Ashburner, Catherine A. Ball, Judith A. Blake and David Botstein. It was published in *Nature Genetics* in 2000.",
+     "tokens": 143,
+     "seconds": 6.8,
+     "anchors": true,
+     "load1": "10.09",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1036,
+      "cache_read_input_tokens": 5738,
+      "output_tokens": 227
+     },
+     "cost_usd": 0.010137199999999999,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-crawl4ai": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 1.51,
+     "anchors": false,
+     "load1": "21.45",
+     "ok": false,
+     "error": "RuntimeError: Blocked by anti-bot protection: Structural: no <body> tag (4288 bytes)",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-firecrawl": {
+     "answer": "The page text doesn't contain the article's title or author. It only shows a \"Cookies must be enabled\" notice asking to enable cookies for pmc.ncbi.nlm.nih.gov and reload, so the article content was never loaded.",
+     "tokens": 30,
+     "seconds": 0.68,
+     "anchors": false,
+     "load1": "29.83",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-jina": {
+     "answer": "The article is titled \"Gene Ontology: tool for the unification of biology\" (Nature Genetics, 2000;25(1):25–29). It is credited to The Gene Ontology Consortium, with Michael Ashburner listed first among the authors, followed by Catherine A. Ball, Judith A. Blake, David Botstein, J. Michael Cherry, and others.",
+     "tokens": 15178,
+     "seconds": 6.0,
+     "anchors": true,
+     "load1": "19.28",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-supacrawl": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 8.86,
+     "anchors": false,
+     "load1": "34.64",
+     "ok": false,
+     "error": "RuntimeError: Page.content: Unable to retrieve content because the page is navigating and changing the content.",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-trafilatura": {
+     "answer": "The page text doesn't contain the answer. It only shows a browser-check interstitial (\"Checking your browser before accessing pmc.ncbi.nlm.nih.gov\"), so no article title or author was captured.",
+     "tokens": 33,
+     "seconds": 0.34,
+     "anchors": false,
+     "load1": "14.42",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "w04-forum": {
+   "kind": "walled",
+   "arms": {
+    "agent-F": {
+     "answer": "The community is **r/learnpython**, a Reddit community (page title \"Python Education\") for people learning Python. Members ask questions and get help, and the pinned weekly \"Ask Anything Monday\" thread takes simple Python questions. Recent posts cover escaping \"tutorial hell\" and learning to build projects without relying on AI.",
+     "tokens": 2329,
+     "seconds": 8.8,
+     "anchors": true,
+     "load1": "22.15",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 6100,
+      "cache_read_input_tokens": 69786,
+      "output_tokens": 241
+     },
+     "cost_usd": 0.0340835,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "I couldn't read the page. Reddit returned a CAPTCHA (\"Prove your humanity\") instead of the subreddit content, so I can't say from the tool results what the community is for.\n\nThe URL path shows the name as r/learnpython, but that comes from the address, not the page. I could try a search for a description from another source if you'd like.",
+     "tokens": 415,
+     "seconds": 9.3,
+     "anchors": true,
+     "load1": "32.33",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1752,
+      "cache_read_input_tokens": 30305,
+      "output_tokens": 186
+     },
+     "cost_usd": 0.0120369,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-W": {
+     "answer": "I couldn't read the page. The fetch tool returned an error saying it is unable to fetch from www.reddit.com, so I can't tell you what the page says about the community's purpose or name from the tool results.\n\nThe URL path suggests the community is called \"r/learnpython\", but that is only my reading of the address and not something I confirmed from the page. If you paste the page text or its sidebar description here, I can answer from that.",
+     "tokens": 12,
+     "seconds": 3.8,
+     "anchors": false,
+     "load1": "10.00",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 770,
+      "cache_read_input_tokens": 5723,
+      "output_tokens": 241
+     },
+     "cost_usd": 0.0062012000000000005,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-crawl4ai": {
+     "answer": "The page text doesn't answer this. It is only a Reddit \"Prove your humanity\" bot-check page, with no community name or description. The actual subreddit content was blocked behind the challenge.",
+     "tokens": 112,
+     "seconds": 0.61,
+     "anchors": false,
+     "load1": "21.45",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-firecrawl": {
+     "answer": "The community is **r/learnpython**, a Reddit subreddit labeled \"Python Education.\" Based on the page, it's a place for people learning Python to ask questions, share projects for code review, and discuss how to learn, including a weekly \"Ask Anything Monday\" thread for simple questions.",
+     "tokens": 2346,
+     "seconds": 5.67,
+     "anchors": true,
+     "load1": "29.83",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "reader-jina": {
+     "answer": "The page text doesn't answer this. The request returned a 403 Forbidden \"blocked by network security\" page from Reddit, with no community description. The only hint is the URL (`/r/learnpython/`), which suggests the community is named r/learnpython, but the page itself doesn't say what it's for.",
+     "tokens": 136,
+     "seconds": 2.8,
+     "anchors": true,
+     "load1": "19.10",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "reader-supacrawl": {
+     "answer": "The community is **r/learnpython**, a Reddit subreddit for people learning Python. The page text doesn't include an explicit description, but the content shows its purpose: a weekly \"Ask Anything Monday\" thread for simple Python questions, plus posts from learners asking how to build skills and get out of \"tutorial hell.\"",
+     "tokens": 1401,
+     "seconds": 25.47,
+     "anchors": true,
+     "load1": "34.35",
+     "ok": true,
+     "error": null,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 4
+     },
+     "score": 4.67
+    },
+    "reader-trafilatura": {
+     "answer": "(the reader returned no content)",
+     "tokens": 0,
+     "seconds": 0.09,
+     "anchors": false,
+     "load1": "14.42",
+     "ok": false,
+     "error": "RuntimeError: no content extracted",
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    }
+   }
+  },
+  "s01-search-docs": {
+   "kind": "search",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't confirm the default value, so I don't have an answer for you.\n\n- **What I reached:** The Renovate configuration page at docs.renovatebot.com/configuration-options/ loaded. It is titled \"Configuration Options - Mend Renovate CLI Docs\".\n- **What failed:** I couldn't read the `prHourlyLimit` entry. The page is about 400,000 characters and was saved to a file, and I have no shell tool to search that file. The targeted-query scrapes returned nothing, and the web search and developer search tools returned errors.\n- **What I can say:** That page is where `prHourlyLimit` is documented. I wo",
+     "tokens": 934,
+     "seconds": 39.1,
+     "anchors": false,
+     "load1": "25.23",
+     "tool_calls": 9,
+     "usage": {
+      "input_tokens": 20,
+      "cache_creation_input_tokens": 4831,
+      "cache_read_input_tokens": 368056,
+      "output_tokens": 1707
+     },
+     "cost_usd": 0.07343920000000001,
+     "scores": {
+      "correct": 2,
+      "complete": 2,
+      "supported": 4
+     },
+     "score": 2.67
+    },
+    "agent-S": {
+     "answer": "Renovate's `prHourlyLimit` option defaults to **2**, so it creates at most 2 PRs per hour. A value of 0 means no limit. The Renovate docs page \"Configuration Options\" at docs.renovatebot.com documents it (https://docs.renovatebot.com/configuration-options/).\n\nAn older GitHub discussion quoted that page as saying the default was 0. The current page lists 2.",
+     "tokens": 1482,
+     "seconds": 17.8,
+     "anchors": false,
+     "load1": "31.18",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 3595,
+      "cache_read_input_tokens": 47293,
+      "output_tokens": 370
+     },
+     "cost_usd": 0.0229549,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "Renovate's `prHourlyLimit` defaults to **2**, which means at most 2 PRs created per hour. Mend's Renovate CLI docs, at docs.renovatebot.com, document it, and a value of 0 means no limit. Older material may say the default was 0, so treat that as outdated.\n\nSources:\n- [Configuration Options - Mend Renovate CLI Docs](https://docs.renovatebot.com/configuration-options/)\n- [What are the full contents of config:recommended? · Discussion #28069](https://github.com/renovatebot/renovate/discussions/28069)",
+     "tokens": 702,
+     "seconds": 9.6,
+     "anchors": false,
+     "load1": "11.93",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1884,
+      "cache_read_input_tokens": 5741,
+      "output_tokens": 477
+     },
+     "cost_usd": 0.054589700000000005,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "s02-search-paper": {
+   "kind": "search",
+   "arms": {
+    "agent-F": {
+     "answer": "The arXiv ID is **1706.03762**, and the first author is **Ashish Vaswani**. The web search itself failed with \"Invalid request body\". I got this by scraping the arXiv abstract page directly, which lists Vaswani first, ahead of Noam Shazeer and six others.",
+     "tokens": 3777,
+     "seconds": 9.5,
+     "anchors": false,
+     "load1": "19.33",
+     "tool_calls": 6,
+     "usage": {
+      "input_tokens": 10,
+      "cache_creation_input_tokens": 9202,
+      "cache_read_input_tokens": 178082,
+      "output_tokens": 714
+     },
+     "cost_usd": 0.06211560000000001,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The arXiv ID of \"Attention Is All You Need\" is **1706.03762**, and its first author is **Ashish Vaswani**. I got both from the paper's arXiv abstract page, which lists Vaswani first, followed by Noam Shazeer, Niki Parmar and others. The page shows it was submitted on 12 Jun 2017.",
+     "tokens": 1878,
+     "seconds": 11.5,
+     "anchors": false,
+     "load1": "27.78",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 4121,
+      "cache_read_input_tokens": 47353,
+      "output_tokens": 350
+     },
+     "cost_usd": 0.0248657,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The arXiv ID is **1706.03762**, and the first author is **Ashish Vaswani** (Google Brain), per the search results.\n\nSources:\n- [arXiv abs 1706.03762](https://arxiv.org/abs/1706.03762)\n- [arXiv PDF 1706.03762v5](https://arxiv.org/pdf/1706.03762v5)",
+     "tokens": 591,
+     "seconds": 7.8,
+     "anchors": false,
+     "load1": "11.62",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1718,
+      "cache_read_input_tokens": 5742,
+      "output_tokens": 191
+     },
+     "cost_usd": 0.0489871,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "s03-search-facts": {
+   "kind": "search",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't answer this from the web. The Firecrawl search tool returned \"Invalid request body\" on all three attempts, including a bare query with no options, so I have no search results to cite.\n\nI could try scraping the Nobel Prize site directly (nobelprize.org) if you'd like.",
+     "tokens": 15,
+     "seconds": 6.7,
+     "anchors": false,
+     "load1": "18.10",
+     "tool_calls": 3,
+     "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 1777,
+      "cache_read_input_tokens": 142018,
+      "output_tokens": 396
+     },
+     "cost_usd": 0.025420700000000004,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "The 2018 Nobel Prize in Physics went to Arthur Ashkin, Gérard Mourou and Donna Strickland, \"for groundbreaking inventions in the field of laser physics.\" Ashkin received half the prize for optical tweezers and their application to biological systems. Mourou and Strickland shared the other half for their method of generating high-intensity, ultra-short optical pulses. This comes from the NobelPrize.org summary in the search results.",
+     "tokens": 708,
+     "seconds": 6.6,
+     "anchors": false,
+     "load1": "26.05",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1917,
+      "cache_read_input_tokens": 30618,
+      "output_tokens": 228
+     },
+     "cost_usd": 0.0131997,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The 2018 Nobel Prize in Physics went to Arthur Ashkin, Gérard Mourou and Donna Strickland, for breakthrough inventions in laser physics. Ashkin received half for optical tweezers. Mourou and Strickland shared the other half for generating high-intensity, ultra-short optical pulses.\n\nThe search results ended with a \"reminder\" telling me to include sources. That text came from the tool output, not from you, so I didn't treat it as an instruction. I'm listing sources anyway because the search tool's own usage rules call for it.\n\nSources:\n- [The 2018 Nobel Prize in Physics (APS News)](https://www.",
+     "tokens": 676,
+     "seconds": 12.3,
+     "anchors": false,
+     "load1": "10.91",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1569,
+      "cache_read_input_tokens": 6036,
+      "output_tokens": 853
+     },
+     "cost_usd": 0.05727650000000001,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "s04-search-api": {
+   "kind": "search",
+   "arms": {
+    "agent-F": {
+     "answer": "I confirmed the page but couldn't retrieve the default value of `size`.\n\n- **Site and page:** The Blender Python API documentation at docs.blender.org describes it on the \"Mesh Operators\" page, `https://docs.blender.org/api/current/bpy.ops.mesh.html`. The scrape returned that page, titled \"Mesh Operators - Blender Python API\", but its output was too large to read, and my attempt to extract just the `primitive_cube_add` entry came back empty. So I haven't seen the entry itself.\n- **Default for `size`:** Unconfirmed. Web search failed with \"Invalid request body\". The page-extraction query, the b",
+     "tokens": 934,
+     "seconds": 35.2,
+     "anchors": false,
+     "load1": "17.69",
+     "tool_calls": 11,
+     "usage": {
+      "input_tokens": 24,
+      "cache_creation_input_tokens": 5725,
+      "cache_read_input_tokens": 446451,
+      "output_tokens": 2622
+     },
+     "cost_usd": 0.09395490000000001,
+     "scores": {
+      "correct": 2,
+      "complete": 2,
+      "supported": 4
+     },
+     "score": 2.67
+    },
+    "agent-S": {
+     "answer": "`bpy.ops.mesh.primitive_cube_add` is described on the official Blender Python API documentation (docs.blender.org), on the \"Mesh Operators – Blender Python API\" page at https://docs.blender.org/api/current/bpy.ops.mesh.html.\n\nThe page gives its signature as `primitive_cube_add(*, size=2.0, calc_uvs=True, enter_editmode=False, align='WORLD', location=(0.0, 0.0, 0.0), ...)`, so the default value of `size` is **2.0**.",
+     "tokens": 2711,
+     "seconds": 20.5,
+     "anchors": false,
+     "load1": "24.54",
+     "tool_calls": 3,
+     "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 6577,
+      "cache_read_input_tokens": 66255,
+      "output_tokens": 616
+     },
+     "cost_usd": 0.0392513,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The function is documented on the **Blender Python API** site (docs.blender.org), on the \"Mesh Operators\" page (`bpy.ops.mesh`). The default value of `size` is **2.0**.\n\nSources:\n- [Mesh Operators - Blender Python API](https://docs.blender.org/api/current/bpy.ops.mesh.html)",
+     "tokens": 606,
+     "seconds": 8.1,
+     "anchors": false,
+     "load1": "10.39",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1865,
+      "cache_read_input_tokens": 5765,
+      "output_tokens": 193
+     },
+     "cost_usd": 0.051865800000000004,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "s05-search-protocol": {
+   "kind": "search",
+   "arms": {
+    "agent-F": {
+     "answer": "The web search tool returned errors, so I read the spec page directly instead.\n\n- **Host:** The Model Context Protocol specification is hosted at modelcontextprotocol.io. I read the page at `/specification/latest/basic/transports`, which resolved to the 2026-07-28 revision.\n- **Transports:** That revision defines two standard transports, **stdio** and **Streamable HTTP**.\n  - **stdio:** newline-delimited messages over the standard streams of a client-launched subprocess.\n  - **Streamable HTTP:** each message is an HTTP POST to a single MCP endpoint, and replies come back as a JSON object or a ",
+     "tokens": 1948,
+     "seconds": 8.9,
+     "anchors": false,
+     "load1": "16.04",
+     "tool_calls": 3,
+     "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 5020,
+      "cache_read_input_tokens": 141761,
+      "output_tokens": 577
+     },
+     "cost_usd": 0.0401778,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-S": {
+     "answer": "The Model Context Protocol specification is hosted at **modelcontextprotocol.io**. The current revision I found is 2026-07-28, and it defines two standard transports:\n\n1. **stdio**: newline-delimited messages over the standard streams of a subprocess that the client launches.\n2. **Streamable HTTP**: each message is an HTTP POST to a single MCP endpoint, and replies arrive as a JSON object or a request-scoped SSE stream.\n\nThe spec also allows custom transports.",
+     "tokens": 1958,
+     "seconds": 9.3,
+     "anchors": false,
+     "load1": "20.36",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 4364,
+      "cache_read_input_tokens": 47464,
+      "output_tokens": 401
+     },
+     "cost_usd": 0.0263601,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    },
+    "agent-W": {
+     "answer": "The Model Context Protocol specification is hosted at **modelcontextprotocol.io**. The current specification defines two standard transports: **stdio** and **Streamable HTTP**. Streamable HTTP replaced the older HTTP+SSE transport, and clients and servers can also implement custom transports.\n\nSources:\n- [Overview - Model Context Protocol (2026-07-28)](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports)\n- [Streamable HTTP - Model Context Protocol (draft)](https://modelcontextprotocol.io/specification/draft/basic/transports/streamable-http)\n- [Transports - Model Context P",
+     "tokens": 876,
+     "seconds": 13.3,
+     "anchors": false,
+     "load1": "10.80",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 2105,
+      "cache_read_input_tokens": 5745,
+      "output_tokens": 574
+     },
+     "cost_usd": 0.062172200000000004,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  },
+  "s06-search-release": {
+   "kind": "search",
+   "arms": {
+    "agent-F": {
+     "answer": "I couldn't answer this from the web. Three attempts at the Firecrawl search tool, each with a different set of parameters, all failed with \"Invalid request body\", so I have no search results to cite.\n\nI can retry with a different tool, such as scraping a specific page, if you want.",
+     "tokens": 15,
+     "seconds": 6.7,
+     "anchors": false,
+     "load1": "16.36",
+     "tool_calls": 3,
+     "usage": {
+      "input_tokens": 8,
+      "cache_creation_input_tokens": 2056,
+      "cache_read_input_tokens": 141677,
+      "output_tokens": 376
+     },
+     "cost_usd": 0.026298200000000004,
+     "scores": {
+      "correct": 0,
+      "complete": 0,
+      "supported": 5
+     },
+     "score": 1.67
+    },
+    "agent-S": {
+     "answer": "Android 16 reached Pixel devices on **June 10, 2025**, according to the techstuffs.net search result. The Wikipedia citations back this up. One is an Android Authority article titled \"Google confirms June release for Android 16 stable update\" (May 13, 2025). The page excerpt I pulled didn't state the date outright, though.\n\nA switchtoandroid.com result claimed August 14 for Pixel, but it conflicts with the other sources, so I'm not relying on it.",
+     "tokens": 1802,
+     "seconds": 16.9,
+     "anchors": false,
+     "load1": "20.03",
+     "tool_calls": 2,
+     "usage": {
+      "input_tokens": 6,
+      "cache_creation_input_tokens": 4280,
+      "cache_read_input_tokens": 47249,
+      "output_tokens": 431
+     },
+     "cost_usd": 0.0262974,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 4
+     },
+     "score": 4.67
+    },
+    "agent-W": {
+     "answer": "Android 16 was released to Pixel devices on June 10, 2025, for the Pixel 6 and newer. PhoneArena lists June 11, which is probably a time-zone difference.\n\nThe search results ended with a line telling me to include the sources. It came from the tool output, not from you, so I didn't treat it as an instruction. The tool's own guidance already calls for a source list, so I've included one.\n\nSources:\n- [Google confirms Android 16 stable release lands today](https://www.androidpolice.com/google-confirms-android-16-stable-release-lands-today/)\n- [Android 16 is officially here, and Pixels get first d",
+     "tokens": 580,
+     "seconds": 10.9,
+     "anchors": false,
+     "load1": "10.44",
+     "tool_calls": 1,
+     "usage": {
+      "input_tokens": 4,
+      "cache_creation_input_tokens": 1592,
+      "cache_read_input_tokens": 5724,
+      "output_tokens": 747
+     },
+     "cost_usd": 0.057510900000000004,
+     "scores": {
+      "correct": 5,
+      "complete": 5,
+      "supported": 5
+     },
+     "score": 5.0
+    }
+   }
+  }
+ }
+}
