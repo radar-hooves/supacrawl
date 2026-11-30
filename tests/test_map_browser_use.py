@@ -57,3 +57,11 @@ async def test_sitemap_only_renders_nothing(fake_browser: type[_FakeBrowser]) ->
     assert sorted(link.url for link in result.links) == URLS
     assert fake_browser.rendered == 0
     assert fake_browser.created == 0
+
+
+@pytest.mark.asyncio
+async def test_map_builds_one_browser_per_call(fake_browser: type[_FakeBrowser]) -> None:
+    result = await MapService().map_all("https://a.test/", sitemap="include")
+
+    assert all(link.title == "t" for link in result.links)
+    assert fake_browser.created == 1

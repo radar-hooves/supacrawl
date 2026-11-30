@@ -122,7 +122,17 @@ class MapService:
             - error: On failure
         """
         effective_headers = headers if headers is not None else self._headers
+        # One browser serves the whole call (discovery and titles); a sitemap-only
+        # map renders nothing, so it builds none.
+        browser = self._browser
+        if browser is None and sitemap != "only":
+            browser = BrowserManager(
+                headless=self._headless, stealth=self._stealth, proxy=self._proxy, engine=self._engine
+            )
         try:
+            if browser is not None and browser._browser is None:
+                await browser.__aenter__()
+
             # Parse starting URL for domain
             parsed = urlparse(url)
             domain = parsed.netloc
@@ -153,7 +163,9 @@ class MapService:
                     message=f"Starting URL discovery from {url}",
                 )
                 LOGGER.info(f"Starting BFS crawl from {url}")
+                assert browser is not None
                 async for event in self._bfs_crawl_streaming(
+                    browser,
                     start_url=url,
                     domain=domain,
                     max_depth=max_depth,
@@ -206,7 +218,8 @@ class MapService:
                 if sitemap == "only":
                     return MapLink(url=url_str)
                 async with semaphore:
-                    title, description = await self._extract_metadata(url_str, headers=effective_headers)
+                    assert browser is not None
+                    title, description = await self._extract_metadata(browser, url_str, headers=effective_headers)
                     return MapLink(url=url_str, title=title, description=description)
 
             # Process in batches to yield progress events
@@ -238,6 +251,10 @@ class MapService:
                 message=str(e),
                 result=MapResult(success=False, links=[], error=str(e)),
             )
+
+        finally:
+            if self._browser is None and browser is not None and browser._browser is not None:
+                await browser.__aexit__(None, None, None)
 
     async def map_all(
         self,
@@ -374,6 +391,7 @@ class MapService:
 
     async def _bfs_crawl_streaming(
         self,
+        browser: BrowserManager,
         start_url: str,
         domain: str,
         max_depth: int,
@@ -405,15 +423,6 @@ class MapService:
         # Track domains visited for logging
         domains_visited: set[str] = set()
 
-        # Create or use existing browser
-        browser = self._browser
-        close_browser = False
-        if browser is None:
-            browser = BrowserManager(
-                headless=self._headless, stealth=self._stealth, proxy=self._proxy, engine=self._engine
-            )
-            close_browser = True
-
         # Semaphore for concurrent link extraction
         semaphore = asyncio.Semaphore(self._concurrency)
 
@@ -433,104 +442,85 @@ class MapService:
                     LOGGER.warning(f"Failed to extract links from {url}: {e}")
                     return (url, [])
 
-        try:
-            # Ensure browser is started
-            if browser._browser is None:
-                await browser.__aenter__()
+        while queue and discovered_count < limit:
+            # Collect a batch of URLs to process concurrently
+            batch: list[tuple[str, int]] = []
+            urls_to_extract: list[tuple[str, int]] = []
 
-            while queue and discovered_count < limit:
-                # Collect a batch of URLs to process concurrently
-                batch: list[tuple[str, int]] = []
-                urls_to_extract: list[tuple[str, int]] = []
+            while queue and len(batch) < self._concurrency and discovered_count + len(batch) < limit:
+                url, depth = queue.popleft()
 
-                while queue and len(batch) < self._concurrency and discovered_count + len(batch) < limit:
-                    url, depth = queue.popleft()
+                # Skip if already visited
+                if url in visited:
+                    continue
+                visited.add(url)
 
-                    # Skip if already visited
-                    if url in visited:
-                        continue
-                    visited.add(url)
-
-                    # Check domain boundaries (unless external links allowed)
-                    if not allow_external_links and not self._is_same_domain(url, domain, include_subdomains):
-                        continue
-
-                    # Track domain for logging
-                    url_domain = urlparse(url).netloc
-                    if url_domain not in domains_visited:
-                        domains_visited.add(url_domain)
-                        if len(domains_visited) > 1:
-                            LOGGER.info(f"Crawling external domain: {url_domain}")
-
-                    batch.append((url, depth))
-                    # Queue for link extraction if not at max depth
-                    if depth < max_depth:
-                        urls_to_extract.append((url, depth))
-
-                # If no valid URLs in batch, continue to next iteration
-                if not batch:
+                # Check domain boundaries (unless external links allowed)
+                if not allow_external_links and not self._is_same_domain(url, domain, include_subdomains):
                     continue
 
-                # Yield discovered URLs
-                for url, depth in batch:
-                    discovered_count += 1
-                    LOGGER.debug(f"Discovered [{discovered_count}/{limit}] depth={depth}: {url}")
-                    yield MapEvent(
-                        type="discovery",
-                        discovered=discovered_count,
-                        total=limit,
-                        message=url,
-                    )
+                # Track domain for logging
+                url_domain = urlparse(url).netloc
+                if url_domain not in domains_visited:
+                    domains_visited.add(url_domain)
+                    if len(domains_visited) > 1:
+                        LOGGER.info(f"Crawling external domain: {url_domain}")
 
-                # Extract links from all URLs in batch concurrently
-                if urls_to_extract:
-                    extraction_tasks = [extract_links_with_limit(url) for url, _ in urls_to_extract]
-                    results = await gather_results(extraction_tasks)
+                batch.append((url, depth))
+                # Queue for link extraction if not at max depth
+                if depth < max_depth:
+                    urls_to_extract.append((url, depth))
 
-                    # Process extracted links
-                    for (_url, depth), (_, links) in zip(urls_to_extract, results, strict=True):
-                        for link in links:
-                            # Normalize URL (remove fragments)
-                            normalized = link.split("#")[0]
-                            if normalized and normalized not in visited:
-                                queue.append((normalized, depth + 1))
+            # If no valid URLs in batch, continue to next iteration
+            if not batch:
+                continue
 
-            # Final discovery complete event
-            yield MapEvent(
-                type="discovery",
-                discovered=discovered_count,
-                total=limit,
-                message=f"URL discovery complete: found {discovered_count} URLs",
-            )
+            # Yield discovered URLs
+            for url, depth in batch:
+                discovered_count += 1
+                LOGGER.debug(f"Discovered [{discovered_count}/{limit}] depth={depth}: {url}")
+                yield MapEvent(
+                    type="discovery",
+                    discovered=discovered_count,
+                    total=limit,
+                    message=url,
+                )
 
-        finally:
-            if close_browser and browser._browser is not None:
-                await browser.__aexit__(None, None, None)
+            # Extract links from all URLs in batch concurrently
+            if urls_to_extract:
+                extraction_tasks = [extract_links_with_limit(url) for url, _ in urls_to_extract]
+                results = await gather_results(extraction_tasks)
 
-    async def _extract_metadata(self, url: str, headers: dict[str, str] | None = None) -> tuple[str | None, str | None]:
+                # Process extracted links
+                for (_url, depth), (_, links) in zip(urls_to_extract, results, strict=True):
+                    for link in links:
+                        # Normalize URL (remove fragments)
+                        normalized = link.split("#")[0]
+                        if normalized and normalized not in visited:
+                            queue.append((normalized, depth + 1))
+
+        # Final discovery complete event
+        yield MapEvent(
+            type="discovery",
+            discovered=discovered_count,
+            total=limit,
+            message=f"URL discovery complete: found {discovered_count} URLs",
+        )
+
+    async def _extract_metadata(
+        self, browser: BrowserManager, url: str, headers: dict[str, str] | None = None
+    ) -> tuple[str | None, str | None]:
         """Extract title and description from a URL.
 
         Args:
+            browser: Started browser shared across the map call
             url: URL to extract metadata from
             headers: Custom HTTP headers; only KEYS are logged.
 
         Returns:
             Tuple of (title, description)
         """
-        # Create or use existing browser
-        browser = self._browser
-        close_browser = False
-        if browser is None:
-            browser = BrowserManager(
-                headless=self._headless, stealth=self._stealth, proxy=self._proxy, engine=self._engine
-            )
-            close_browser = True
-
         try:
-            # Ensure browser is started
-            if browser._browser is None:
-                await browser.__aenter__()
-
             # Fetch page content
             content = await browser.fetch_page(
                 url,
@@ -551,10 +541,6 @@ class MapService:
         except Exception as e:
             LOGGER.warning(f"Failed to extract metadata from {url}: {e}")
             return (None, None)
-
-        finally:
-            if close_browser and browser._browser is not None:
-                await browser.__aexit__(None, None, None)
 
     def _is_same_domain(
         self,
