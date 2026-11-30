@@ -1046,10 +1046,17 @@ class BrowserManager:
         if self._browser is not None:
             return  # Already started
 
-        if self.engine == "camoufox":
-            await self._start_camoufox()
-        else:
-            await self._start_playwright()
+        try:
+            if self.engine == "camoufox":
+                await self._start_camoufox()
+            else:
+                await self._start_playwright()
+        except StealthNotAvailableError, CamoufoxNotAvailableError, BrowserUnavailableError, ValueError:
+            raise
+        except Exception as e:
+            # A browser that cannot launch is the scraper's fault, never the page's:
+            # typed so it is reported as infrastructure, not as an empty page.
+            raise BrowserUnavailableError(f"Browser engine failed to launch: {e}") from e
         self._ever_started = True
         self._deliberately_stopped = False
         self._has_ever_launched = True
