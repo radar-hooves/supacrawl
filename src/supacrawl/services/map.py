@@ -188,7 +188,7 @@ class MapService:
 
             # Extract metadata for each URL (parallel with semaphore)
             total_urls = len(urls_list)
-            if total_urls > 0:
+            if total_urls > 0 and sitemap != "only":
                 yield MapEvent(
                     type="metadata",
                     discovered=0,
@@ -203,6 +203,8 @@ class MapService:
             semaphore = asyncio.Semaphore(self._concurrency)
 
             async def extract_with_limit(url_str: str) -> MapLink:
+                if sitemap == "only":
+                    return MapLink(url=url_str)
                 async with semaphore:
                     title, description = await self._extract_metadata(url_str, headers=effective_headers)
                     return MapLink(url=url_str, title=title, description=description)
