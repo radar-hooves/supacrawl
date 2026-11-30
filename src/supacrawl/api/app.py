@@ -78,11 +78,13 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        """Remap FastAPI's 422 validation errors to 400 Bad Request."""
-        return JSONResponse(
-            status_code=400,
-            content=ErrorResponse(error=str(exc)).model_dump(),
-        )
+        """Remap FastAPI's 422 validation errors to 400 Bad Request.
+
+        Names each failing field and its message only: ``str(exc)`` carries the
+        raw input (headers, credentials) and a local source path.
+        """
+        problems = "; ".join(f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors())
+        return JSONResponse(status_code=400, content=ErrorResponse(error=problems).model_dump())
 
     @app.exception_handler(ApiError)
     async def _api_error(request: Request, exc: ApiError) -> JSONResponse:
