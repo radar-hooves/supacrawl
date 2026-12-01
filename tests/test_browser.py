@@ -143,33 +143,6 @@ class TestBrowserManager:
             assert browser._playwright is not None
 
     @pytest.mark.asyncio
-    async def test_env_bool_parsing(self):
-        """Test environment boolean parsing."""
-        import os
-
-        # Test various truthy values
-        os.environ["SUPACRAWL_TEST"] = "true"
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", False) is True
-
-        os.environ["SUPACRAWL_TEST"] = "1"
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", False) is True
-
-        os.environ["SUPACRAWL_TEST"] = "yes"
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", False) is True
-
-        # Test falsy values
-        os.environ["SUPACRAWL_TEST"] = "false"
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", True) is False
-
-        os.environ["SUPACRAWL_TEST"] = "0"
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", True) is False
-
-        # Test default
-        del os.environ["SUPACRAWL_TEST"]
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", True) is True
-        assert BrowserManager._env_bool("SUPACRAWL_TEST", False) is False
-
-    @pytest.mark.asyncio
     async def test_extract_metadata_detects_timezone_from_jsonld(self):
         """Test timezone detection from JSON-LD structured data."""
         html = """

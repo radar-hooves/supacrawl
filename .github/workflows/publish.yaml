@@ -34,25 +34,28 @@ jobs:
       - name: Install dependencies
         run: uv sync --no-group mcp-dev
 
-      - name: Present the Nix Chromium under Playwright's expected revision
+      - name: Present the Nix Chromium under each driver's expected revision
         run: |
           nix_browsers=$(nix build --no-link --print-out-paths nixpkgs#playwright-driver.browsers)
-          rev=$(uv run python -c "import json,playwright,pathlib;j=json.loads((pathlib.Path(playwright.__file__).parent/'driver/package/browsers.json').read_text());print(next(b['revision'] for b in j['browsers'] if b['name']=='chromium'))")
           scratch=$RUNNER_TEMP/browsers
-          shell=$scratch/chromium_headless_shell-$rev/chrome-headless-shell-linux64
-          full=$scratch/chromium-$rev/chrome-linux64
-          mkdir -p "$shell" "$full"
-          # Each Nix build holds one directory (chrome-headless-shell-linux64, chrome-linux64),
-          # named as Playwright names it; the glob survives the next rename.
-          cp -rs "$nix_browsers"/chromium_headless_shell-*/*/. "$shell/"
-          cp -rs "$nix_browsers"/chromium-*/*/. "$full/"
-          # Chromium's zygote cannot fork under the runner service (measured: every launch
-          # dies on it), so the binaries start with --no-zygote.
-          for wrapper in "$shell/chrome-headless-shell" "$full/chrome"; do
-            real=$(readlink -f "$wrapper")
-            rm -f "$wrapper"
-            printf '#!/bin/sh\nexec %s --no-zygote "$@"\n' "$real" > "$wrapper"
-            chmod +x "$wrapper"
+          # playwright and patchright pin different Chromium revisions; each gets the Nix build.
+          for pkg in playwright patchright; do
+            rev=$(uv run python -c "import json,$pkg,pathlib;j=json.loads((pathlib.Path($pkg.__file__).parent/'driver/package/browsers.json').read_text());print(next(b['revision'] for b in j['browsers'] if b['name']=='chromium'))")
+            shell=$scratch/chromium_headless_shell-$rev/chrome-headless-shell-linux64
+            full=$scratch/chromium-$rev/chrome-linux64
+            mkdir -p "$shell" "$full"
+            # Each Nix build holds one directory (chrome-headless-shell-linux64, chrome-linux64),
+            # named as Playwright names it; the glob survives the next rename.
+            cp -rs "$nix_browsers"/chromium_headless_shell-*/*/. "$shell/"
+            cp -rs "$nix_browsers"/chromium-*/*/. "$full/"
+            # Chromium's zygote cannot fork under the runner service (measured: every launch
+            # dies on it), so the binaries start with --no-zygote.
+            for wrapper in "$shell/chrome-headless-shell" "$full/chrome"; do
+              real=$(readlink -f "$wrapper")
+              rm -f "$wrapper"
+              printf '#!/bin/sh\nexec %s --no-zygote "$@"\n' "$real" > "$wrapper"
+              chmod +x "$wrapper"
+            done
           done
           echo "PLAYWRIGHT_BROWSERS_PATH=$scratch" >> "$GITHUB_ENV"
 
