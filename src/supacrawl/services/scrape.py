@@ -14,7 +14,7 @@ Enhanced Stealth (optional, for heavily protected sites):
 CAPTCHA Solving (optional, requires third-party service):
     - Install: pip install supacrawl[captcha]
     - Configure: export CAPTCHA_API_KEY=your-2captcha-api-key
-    - Usage: Use solve_captcha=True or --solve-captcha flag
+    - Usage: ScrapeOptions(solve_captcha=True), SUPACRAWL_SOLVE_CAPTCHA or --solve-captcha
     - Supports: reCAPTCHA v2/v3, hCaptcha, Cloudflare Turnstile
     - COST WARNING: ~$2-3 per 1000 solves
 """
@@ -25,6 +25,7 @@ import hashlib
 import logging
 import re
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import urlparse
@@ -74,6 +75,7 @@ from supacrawl.services.image_details import measure_images
 from supacrawl.services.platform import detect_platform
 from supacrawl.services.remediation import remediation_hint, thin_content_hint
 from supacrawl.services.structured_data import extract_structured_data, has_product_offer
+from supacrawl.services.url_guard import block_page_scripts
 
 LOGGER = logging.getLogger(__name__)
 
@@ -756,8 +758,10 @@ class ScrapeService:
 
         # With CAPTCHA solving (for sites with mandatory verification)
         # Requires: pip install supacrawl[captcha] and CAPTCHA_API_KEY env var
-        service = ScrapeService(solve_captcha=True)
-        result = await service.scrape("https://captcha-protected-site.com", ScrapeOptions(stealth=True))
+        service = ScrapeService()
+        result = await service.scrape(
+            "https://captcha-protected-site.com", ScrapeOptions(stealth=True, solve_captcha=True)
+        )
 
     Returns:
         ScrapeResult with success=True/False, data (ScrapeData), and error message.
@@ -770,7 +774,6 @@ class ScrapeService:
         converter: MarkdownConverter | None = None,
         locale_config: Any | None = None,  # LocaleConfig, avoid circular import
         cache_dir: Path | None = None,
-        solve_captcha: bool = False,
         headless: bool | None = None,
         strategy_store: "StrategyStore | None" = None,
         telemetry: "MetricsSink | None" = None,
@@ -783,8 +786,6 @@ class ScrapeService:
             converter: Optional MarkdownConverter (created if not provided)
             locale_config: Optional LocaleConfig for browser locale/timezone settings
             cache_dir: Optional cache directory (enables caching if provided)
-            solve_captcha: Enable CAPTCHA solving via 2Captcha (requires pip install supacrawl[captcha]
-                          and CAPTCHA_API_KEY environment variable). WARNING: Each solve costs ~$0.002-0.003.
             headless: Run browser in headless mode. Passed through to any BrowserManager
                 instances created internally (e.g. for CAPTCHA solving or standalone usage).
             strategy_store: Optional per-domain strategy memory (#130). When
@@ -801,12 +802,10 @@ class ScrapeService:
         self._browser = browser
         self._converter = converter or MarkdownConverter()
         self._locale_config = locale_config
-        self._solve_captcha = solve_captcha
         self._headless = headless
         self._cache = CacheManager(cache_dir) if cache_dir else None
         self._strategy_store = strategy_store
         self._telemetry = telemetry
-        self._captcha_solver: Any = None  # Lazy-loaded CaptchaSolver
 
     async def close(self) -> None:
         """Close the scrape service.
@@ -1040,18 +1039,20 @@ class ScrapeService:
                 # and summary extraction, so compute it whenever it is needed.
                 markdown = self._markdown(page_content.html, url, options)
 
-                # Check for CAPTCHA and solve if enabled
                 if self._looks_like_captcha(page_content.html):
-                    if self._solve_captcha:
+                    solved_html = None
+                    if options.solve_captcha and not block_page_scripts():
                         LOGGER.info(f"CAPTCHA detected for {url}, attempting to solve...")
                         try:
-                            solved_result = await self._scrape_with_captcha_solving(url, options)
-                            if solved_result:
-                                return solved_result
+                            solved_html = await self._scrape_with_captcha_solving(url, options)
                         except Exception as e:
                             LOGGER.warning(f"CAPTCHA solving failed: {e}")
-                    else:
-                        # Check if content was extracted successfully despite CAPTCHA element
+                    if solved_html is not None:
+                        # The solved page is judged and formatted like any other fetch.
+                        page_content = replace(page_content, html=solved_html)
+                        metadata = await browser.extract_metadata(solved_html)
+                        markdown = self._markdown(solved_html, url, options)
+                    elif not options.solve_captcha:
                         content_words = len(markdown.split()) if markdown else 0
                         if content_words >= 50:
                             LOGGER.info(f"CAPTCHA element detected for {url} (content extracted successfully)")
@@ -2345,14 +2346,13 @@ class ScrapeService:
 
         return any(re.search(pattern, html, re.IGNORECASE) for pattern in captcha_patterns)
 
-    async def _scrape_with_captcha_solving(self, url: str, options: ScrapeOptions) -> ScrapeResult | None:
+    async def _scrape_with_captcha_solving(self, url: str, options: ScrapeOptions) -> str | None:
         """Scrape a URL with CAPTCHA solving enabled.
 
-        This method creates a new browser context, navigates to the page,
-        detects and solves any CAPTCHA, then continues scraping.
+        Opens a new browser page, navigates, and detects and solves any CAPTCHA.
 
         Returns:
-            ScrapeResult if successful, None if CAPTCHA solving failed
+            The solved page's HTML, None if CAPTCHA solving failed
 
         Raises:
             ValidationError: If the URL or its resolved address is blocked
@@ -2420,39 +2420,7 @@ class ScrapeService:
                         if self._looks_like_captcha(html):
                             LOGGER.warning("CAPTCHA still present after solving")
                             return None
-
-                        # Build ScrapeResult from the solved page
-                        # This is a simplified version - we could extract more data
-                        markdown = self._convert(html, url, options)
-
-                        metadata = await browser.extract_metadata(html)
-
-                        formats = options.formats
-                        return ScrapeResult(
-                            success=True,
-                            data=ScrapeData(
-                                markdown=markdown if "markdown" in formats else None,
-                                html=self._get_clean_html(html, options) if "html" in formats else None,
-                                raw_html=html if "rawHtml" in formats else None,
-                                metadata=ScrapeMetadata(
-                                    title=metadata.title,
-                                    description=metadata.description,
-                                    language=metadata.language,
-                                    keywords=metadata.keywords,
-                                    robots=metadata.robots,
-                                    canonical_url=metadata.canonical_url,
-                                    og_title=metadata.og_title,
-                                    og_description=metadata.og_description,
-                                    og_image=metadata.og_image,
-                                    og_url=metadata.og_url,
-                                    og_site_name=metadata.og_site_name,
-                                    source_url=url,
-                                    status_code=200,
-                                    timezone=metadata.timezone,
-                                    word_count=len(markdown.split()) if markdown else None,
-                                ),
-                            ),
-                        )
+                        return html
                     else:
                         LOGGER.debug("No CAPTCHA found on page during solve attempt")
                         return None

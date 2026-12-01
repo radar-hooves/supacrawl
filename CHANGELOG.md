@@ -4,12 +4,13 @@ All notable changes to supacrawl will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to calendar-based versioning (YYYY.MM.x format).
 
-## [Unreleased]
+## [2026.12.0] - 02/12/2026
 
 ### Changed
 
 - **One scrape options object.** `ScrapeService.scrape(url, options)` takes a `ScrapeOptions` (`supacrawl.models`) built once per request and passed whole through the HTTP-first path, the browser attempt, every escalation rung, PDF and CAPTCHA paths. `engine`, `stealth`, `proxy` and `firefox_user_prefs` are request options, no longer `ScrapeService` constructor arguments; `run_batch_scrape(urls, options)` replaces its per-option arguments and `scrape_kwargs`; search takes the same `ScrapeOptions`, replacing its own.
 - A request field left unset takes the configured setting: `timeout`, `only_main_content`, `engine`, `stealth`, `escalate` and `proxy` fall through to the store and the environment on the CLI, MCP and REST, where a flag default (`--timeout 60000`) used to beat both.
+- **CAPTCHA solving is a request option.** `solve_captcha` is a `ScrapeOptions` field that takes `SUPACRAWL_SOLVE_CAPTCHA` when unset; `ScrapeService(solve_captcha=...)` is gone. A page the solver clears now goes through the same quality check, formats and telemetry as any other fetch, and is not attempted when `SUPACRAWL_BLOCK_PAGE_SCRIPTS` is on. Still the optional `supacrawl[captcha]` extra.
 
 ### Removed
 
