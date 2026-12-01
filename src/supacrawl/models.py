@@ -195,8 +195,11 @@ class ScrapeOptions(BaseModel):
     http_first: bool = True
     expect: str | None = None
     escalate: bool = _configured()
+    solve_captcha: bool = _configured()
 
-    @field_validator("only_main_content", "timeout", "engine", "stealth", "proxy", "escalate", mode="before")
+    @field_validator(
+        "only_main_content", "timeout", "engine", "stealth", "proxy", "escalate", "solve_captcha", mode="before"
+    )
     @classmethod
     def _from_settings(cls, value: Any, info: ValidationInfo) -> Any:
         return getattr(get_settings(), info.field_name or "") if value is None else value

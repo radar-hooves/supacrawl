@@ -6,6 +6,7 @@ from typing import Any
 import click
 
 from supacrawl.cli._common import app, parse_header_string, parse_headers_env
+from supacrawl.config import get_settings
 from supacrawl.exceptions import SupacrawlError
 from supacrawl.models import DEFAULT_MOBILE_DEVICE, SCRAPE_DEFAULTS, QualityVerdict, ScrapeData, ScrapeOptions
 
@@ -177,7 +178,7 @@ def _stdout_text(data: ScrapeData | None, formats: list[str]) -> str | None:
 )
 @click.option(
     "--solve-captcha/--no-solve-captcha",
-    default=False,
+    default=None,
     help="Enable CAPTCHA solving via 2Captcha (requires: pip install supacrawl[captcha] and CAPTCHA_API_KEY env var). WARNING: Each solve costs ~$0.002-0.003.",
 )
 @click.option(
@@ -301,7 +302,7 @@ def scrape_url(
     stealth: bool | None,
     engine: str | None,
     proxy: str | None,
-    solve_captcha: bool,
+    solve_captcha: bool | None,
     wait_until: str | None,
     change_tracking_modes: tuple[str, ...],
     expand_iframes: str,
@@ -466,7 +467,7 @@ def scrape_url(
         resolved_cache_dir = default_cache_dir()
 
     # Print cost warning for CAPTCHA solving
-    if solve_captcha:
+    if solve_captcha or (solve_captcha is None and get_settings().solve_captcha):
         click.echo(
             "WARNING: CAPTCHA solving is enabled. Each solve costs ~$0.002-0.003.",
             err=True,
@@ -507,11 +508,11 @@ def scrape_url(
             query=query,
             http_first=http_first,
             expect=expect,
+            solve_captcha=solve_captcha,
         )
         service = ScrapeService(
             locale_config=locale_config,
             cache_dir=resolved_cache_dir,
-            solve_captcha=solve_captcha,
             strategy_store=StrategyStore.default(),
             telemetry=MetricsSink.default(),
         )
