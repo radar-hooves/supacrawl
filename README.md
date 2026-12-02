@@ -76,7 +76,7 @@ Add `supacrawl[stealth]` and `supacrawl[camoufox]` (then `patchright install chr
 ```bash
 git clone https://github.com/radar-hooves/supacrawl.git
 cd supacrawl
-uv sync --all-groups --all-extras && playwright install chromium
+uv sync --all-extras && playwright install chromium
 ruff check src tests && mypy src && pytest -q
 ```
 

@@ -48,20 +48,6 @@ Homepage = "https://github.com/radar-hooves/supacrawl"
 Repository = "https://github.com/radar-hooves/supacrawl"
 
 [dependency-groups]
-# The MCP server is built on mcp-common, the household's private MCP framework,
-# which is not on PyPI. Dependency groups never reach the published wheel, so
-# this is the one place it may be named: local development installs it (with
-# api-common, which it carries) to run tests/test_mcp; CI and a PyPI install do
-# not, and those tests skip themselves when it is absent.
-mcp-dev = [
-  "supacrawl[mcp]",
-  "mcp-common",
-  # mcp-common's own private dependencies, declared so their index pins below
-  # apply: under an explicit index a transitive-only name resolves against PyPI.
-  "api-common",
-  "portcullis-client",
-  "redactyl-core",
-]
 dev = [
   "supacrawl[stealth,camoufox,captcha,pdf-ocr,api,readability]",
   "mypy>=1.19.1",
@@ -106,9 +92,9 @@ readability = [
 ]
 mcp = [
   # What the MCP server needs from PyPI. It also needs mcp-common, the
-  # household's private framework (see the mcp-dev group), which the deployment
-  # that runs `supacrawl-mcp` installs alongside this extra; `supacrawl-mcp`
-  # says so when it is missing.
+  # household's private framework, which the deployment that runs
+  # `supacrawl-mcp` installs alongside this extra; `supacrawl-mcp` says so when
+  # it is missing.
   "anyio>=4.12.1",
   "fastmcp>=3.1.0",
   "pydantic-settings>=2.13.1",
@@ -204,13 +190,13 @@ ignore_missing_imports = true
 module = "rank_bm25.*"
 ignore_missing_imports = true
 
-# The MCP-surface packages (mcp-dev group) are absent on CI and under a PyPI
+# The MCP-surface packages are absent on CI and under a PyPI
 # install.
 [[tool.mypy.overrides]]
 module = ["fastmcp.*", "mcp.*", "mcp_common.*", "api_common.*", "pydantic_settings.*"]
 ignore_missing_imports = true
 
-# The mcp-dev group is absent on CI and under a PyPI install, so these three modules
+# mcp-common is absent on CI and under a PyPI install, so these three modules
 # subclass an untyped (Any) upstream there and typed upstream locally.
 [[tool.mypy.overrides]]
 module = ["supacrawl.mcp.exceptions", "supacrawl.mcp.config", "supacrawl.mcp.server"]
@@ -220,22 +206,7 @@ disallow_subclassing_any = false
 environments = ["sys_platform == 'darwin'", "sys_platform == 'linux'"]
 
 # dev only: `uv run` syncs the default groups wherever it runs, CI included.
-# Local dev installs every group via .envrc (`uv sync --all-groups`).
 default-groups = ["dev"]
-
-# The household's private package index, used by the mcp-dev group alone
-# (explicit = true: only the names pinned below resolve here). Nothing in
-# [project] or any extra resolves from it.
-[[tool.uv.index]]
-name = "godswood"
-url = "https://pypi.godswood.au/poodle64/prod/+simple/"
-explicit = true
-
-[tool.uv.sources]
-mcp-common = { index = "godswood" }
-portcullis-client = { index = "godswood" }
-api-common = { index = "godswood" }
-redactyl-core = { index = "godswood" }
 
 [tool.hatch.build.targets.sdist]
 exclude = [

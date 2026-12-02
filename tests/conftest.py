@@ -72,9 +72,8 @@ def no_llm(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(var, raising=False)
 
 
-# The MCP server's framework (mcp-common) is not on PyPI; only the mcp-dev group
-# installs it, and CI and a PyPI install do not. Modules that import it at module
-# level are not collected without it; tests marked ``mcp`` are skipped.
+# The MCP server's framework (mcp-common) is not on PyPI, so CI and a PyPI install lack it.
+# Modules that import it at module level are not collected without it; tests marked ``mcp`` are skipped.
 HAS_MCP_COMMON = importlib.util.find_spec("mcp_common") is not None
 if not HAS_MCP_COMMON:
     collect_ignore = [
@@ -109,7 +108,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     Chromium is not installed.
     """
     skip = None if _chromium_installed() else pytest.mark.skip(reason="Playwright Chromium is not installed")
-    mcp_skip = None if HAS_MCP_COMMON else pytest.mark.skip(reason="mcp-common is not installed (the mcp-dev group)")
+    mcp_skip = None if HAS_MCP_COMMON else pytest.mark.skip(reason="mcp-common is not installed (not on PyPI)")
     for item in items:
         if skip and "browser" in item.keywords:
             item.add_marker(skip)

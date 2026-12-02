@@ -9,7 +9,7 @@ pytest, with `asyncio_mode = "auto"`. Tests live flat under `tests/` and carry m
 | `browser` | Drives a real Chromium; skipped where Playwright's Chromium is not installed |
 | `e2e` | Live network |
 | `stealth_smoke` | Launches each stealth engine headless; the publish workflow's own job |
-| `mcp` | Needs `mcp-common`, which only the `mcp-dev` dependency group installs |
+| `mcp` | Needs `mcp-common`, which a PyPI install lacks |
 
 ## The gate
 
@@ -20,7 +20,7 @@ pytest -q -m e2e               # live network
 pytest -m stealth_smoke        # once `patchright install chromium` and `camoufox fetch` have run
 ```
 
-Run the tests that cover what you changed; CI runs the whole suite on every push. CI installs `uv sync --frozen --all-extras` with the default `dev` group only, so the `mcp` and `bench` tests skip there; run them locally after `uv sync --all-groups --all-extras`.
+Run the tests that cover what you changed; CI runs the whole suite on every push. CI installs `uv sync --frozen --all-extras` with the default `dev` group only, so the `mcp` and `bench` tests skip there; the `mcp` tests run only where `mcp-common` is installed.
 
 ## Browsers on NixOS
 

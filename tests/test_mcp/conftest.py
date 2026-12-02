@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-# Every module here imports the MCP framework, which only the mcp-dev group installs.
+# Every module here imports the MCP framework, which is not on PyPI.
 if importlib.util.find_spec("mcp_common") is None:
     collect_ignore_glob = ["test_*.py"]
 

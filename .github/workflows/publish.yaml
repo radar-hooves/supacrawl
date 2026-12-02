@@ -32,7 +32,7 @@ jobs:
           python-version: '3.14'
 
       - name: Install dependencies
-        run: uv sync --no-group mcp-dev
+        run: uv sync
 
       - name: Present the Nix Chromium under each driver's expected revision
         run: |

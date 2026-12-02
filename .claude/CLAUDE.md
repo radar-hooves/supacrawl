@@ -27,4 +27,4 @@ Zero-infrastructure CLI web scraper with LLM extraction, for developers working 
 
 - **No `auto-label-issues` caller.** supacrawl is public and the governance repository that owns the reusable workflow is private, so it is unresolvable here; labels are applied at creation time by the `/git-issue` skill instead.
 - **`publish.yaml` is the one public PyPI release, run by a GitHub release**; wheels ship from the change pipeline's leg (`[tool.change] publish`).
-- **The published dependency set is PyPI-only.** `mcp-common` and its private dependencies live in the `mcp-dev` group alone; a name that exists only on the private index must never enter `[project]` or an extra. Prove a release with a wheel installed into a scratch venv against `https://pypi.org/simple` with every extra.
+- **The published dependency set is PyPI-only.** The tree names no private index and declares no private package: `mcp-common` and its dependencies are installed by the household's deployment, never in `pyproject.toml` or `uv.lock`. Prove a release with a wheel installed into a scratch venv against `https://pypi.org/simple` with every extra.
