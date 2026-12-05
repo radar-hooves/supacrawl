@@ -25,6 +25,10 @@ SCHEMA: dict[str, Any] = {
     "required": ["name", "price"],
     "additionalProperties": False,
 }
+NULLABLE_SCHEMA: dict[str, Any] = {
+    **SCHEMA,
+    "properties": {"name": {"type": ["string", "null"]}, "price": {"type": ["number", "null"]}},
+}
 BODY_SENTINEL = "The quarterly widget ledger reconciles every sprocket against its invoice."
 
 
@@ -60,7 +64,7 @@ class TestExtractFollowsSchema:
         assert result.data[0].data == {"name": "Widget", "price": 9.5}
         assert llm_wire.requests[0]["response_format"] == {
             "type": "json_schema",
-            "json_schema": {"name": "extraction", "schema": SCHEMA},
+            "json_schema": {"name": "extraction", "schema": NULLABLE_SCHEMA},
         }
 
     async def test_schema_reaches_the_ollama_format(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -70,7 +74,24 @@ class TestExtractFollowsSchema:
         result = await _extract_service(PageScrape()).extract(urls=[URL], schema=SCHEMA)
 
         assert result.data[0].data == {"name": "Widget", "price": 9.5}
-        assert wire.requests[0]["format"] == SCHEMA
+        assert wire.requests[0]["format"] == NULLABLE_SCHEMA
+
+    async def test_a_field_the_page_does_not_show_comes_back_null_not_filled(self, llm_wire: LLMWire) -> None:
+        # goughlui.com Tapo P110 teardown, 05/12/2026: a schema of all-string fields made null a schema
+        # error, so the repair turn pushed the model to fill them from unrelated sentences.
+        page = PageScrape("The plug is screwless with tight seams; opening it chewed the plastic at the edges.")
+        schema = {
+            "type": "object",
+            "properties": {k: {"type": "string"} for k in ("opening_method", "tools_used", "reassembly")},
+            "required": ["opening_method", "tools_used", "reassembly"],
+        }
+        llm_wire.replies.append('{"opening_method": "pried open", "tools_used": null, "reassembly": null}')
+
+        result = await _extract_service(page).extract(urls=[URL], schema=schema)
+
+        assert result.success
+        assert result.data[0].data == {"opening_method": "pried open", "tools_used": None, "reassembly": None}
+        assert len(llm_wire.requests) == 1
 
     async def test_a_nonconforming_reply_is_sent_back_once_for_repair(self, llm_wire: LLMWire) -> None:
         llm_wire.replies += ['{"name": "Widget", "price": "cheap"}', '{"name": "Widget", "price": 9.5}']

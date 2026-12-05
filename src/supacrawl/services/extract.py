@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from supacrawl.exceptions import ProviderError, generate_correlation_id
 from supacrawl.llm import LLMClient, load_llm_config
 from supacrawl.llm.client import clip_content
-from supacrawl.llm.schema import schema_validator
+from supacrawl.llm.schema import allow_null, schema_validator
 from supacrawl.models import ExtractResult, ExtractResultItem, ScrapeOptions
 from supacrawl.utils import log_with_correlation
 
@@ -186,6 +186,8 @@ class ExtractService:
             raise ProviderError("No content extracted from page", provider="scrape")
 
         shown, cut = clip_content(content, prompt)
+        if schema is not None:
+            schema = allow_null(schema)
         messages = [
             {"role": "system", "content": self._build_system_prompt(schema)},
             {"role": "user", "content": self._build_user_prompt(shown, prompt, schema)},

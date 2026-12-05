@@ -29,6 +29,29 @@ def schema_validator(schema: Any) -> Any:
     return validator_class(schema)
 
 
+def allow_null(schema: dict[str, Any]) -> dict[str, Any]:
+    """``schema`` with every property also accepting null: the model's way to say the page does not show it."""
+    out = dict(schema)
+    if isinstance(out.get("properties"), dict):
+        out["properties"] = {
+            n: _nullable(allow_null(p)) if isinstance(p, dict) else p for n, p in out["properties"].items()
+        }
+    if isinstance(out.get("items"), dict):
+        out["items"] = allow_null(out["items"])
+    return out
+
+
+def _nullable(schema: dict[str, Any]) -> dict[str, Any]:
+    kind = schema.get("type")
+    if isinstance(kind, str) and kind != "null":
+        schema = {**schema, "type": [kind, "null"]}
+    elif isinstance(kind, list) and "null" not in kind:
+        schema = {**schema, "type": [*kind, "null"]}
+    if "enum" in schema and None not in schema["enum"]:
+        schema = {**schema, "enum": [*schema["enum"], None]}
+    return schema
+
+
 def schema_errors(validator: Any, data: Any) -> list[str]:
     """Each way ``data`` breaks the schema, as ``<json path>: <message>``; the root must be an object."""
     if not isinstance(data, dict):
