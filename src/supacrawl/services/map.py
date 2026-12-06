@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 
 from supacrawl.models import MapEvent, MapLink, MapResult
 from supacrawl.services.browser import BrowserManager
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.url_guard import guarded_request
 from supacrawl.utils import gather_results
 
@@ -325,13 +326,7 @@ class MapService:
         # can be fetched.  Only header KEYS are logged; values are not.
         if headers:
             LOGGER.debug("Sitemap client using %d custom header(s): %s", len(headers), list(headers.keys()))
-        # follow_redirects=False: redirects are followed by hand inside
-        # guarded_request so every hop is validated and pinned (#152).
-        async with httpx.AsyncClient(
-            timeout=10.0,
-            follow_redirects=False,
-            headers=headers or {},
-        ) as client:
+        async with browser_client(timeout=10.0, headers=headers) as client:
             for sitemap_url in sitemap_candidates:
                 try:
                     LOGGER.debug(f"Trying sitemap: {sitemap_url}")

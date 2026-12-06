@@ -41,6 +41,7 @@ dependencies = [
   "pyyaml>=6.0.3",
   "rich>=14.3.3",
   "tomli-w>=1.2.0",
+  "curl-cffi>=0.17.0",
 ]
 
 [project.urls]

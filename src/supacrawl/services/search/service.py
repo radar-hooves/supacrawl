@@ -32,6 +32,7 @@ from supacrawl.models import (
     SearchResultItem,
     SearchSourceType,
 )
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.search.providers import ProviderChain
 from supacrawl.services.search.registry import build_provider_chain
 from supacrawl.utils import log_with_correlation
@@ -70,15 +71,6 @@ def _unresponsive_engines_from_error(exc: BaseException) -> list[dict[str, str]]
 
 # Type alias for source types
 type SourceType = Literal["web", "images", "news"]
-
-# Headers every httpx-based request sends. No User-Agent or browser client hints:
-# httpx keeps its own, which matches the TLS handshake it presents.
-_DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9"
-
-_REQUEST_HEADERS: dict[str, str] = {
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": _DEFAULT_ACCEPT_LANGUAGE,
-}
 
 # Default rate limits per provider (requests per second)
 _PROVIDER_RATE_LIMITS: dict[str, float] = {
@@ -222,11 +214,8 @@ class SearchService:
         self._telemetry = telemetry
 
         # Build the shared HTTP client eagerly so providers that accept one
-        # (DuckDuckGo, SearXNG) receive these headers from the start.
-        self._http_client: httpx.AsyncClient = httpx.AsyncClient(
-            timeout=30.0,
-            headers=self._build_headers(),
-        )
+        # (DuckDuckGo, SearXNG) present Chrome from the start.
+        self._http_client: httpx.AsyncClient = browser_client(headers=self._build_headers())
 
         # Build the provider chain, sharing the HTTP client so all providers
         # that accept it make requests with the same headers.
@@ -332,13 +321,8 @@ class SearchService:
         return any(p.name != "duckduckgo" for p in self._chain.active_providers)
 
     def _build_headers(self) -> dict[str, str]:
-        """Build the shared client's HTTP headers.
-
-        Called at init time (before the client is created) to populate the
-        shared httpx.AsyncClient that is passed to every provider.
-        """
-        headers = dict(_REQUEST_HEADERS)
-
+        """The shared client's headers beyond Chrome's own: Accept-Language from a configured locale."""
+        headers: dict[str, str] = {}
         locale = self._locale_config
         if locale is None:
             env_locale = get_settings().explicit("locale")
@@ -346,7 +330,7 @@ class SearchService:
                 locale = LocaleConfig(language=env_locale)
 
         if locale is not None:
-            headers["Accept-Language"] = locale.get_accept_language_header()
+            headers["accept-language"] = locale.get_accept_language_header()
 
         return headers
 

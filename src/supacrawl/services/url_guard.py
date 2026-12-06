@@ -23,6 +23,13 @@ Redirects get the same treatment per hop via :func:`guarded_request` /
 :func:`guarded_stream`: a 3xx pivot to an internal address is the same attack
 wearing a hat.
 
+The non-browser fetches run on ``browser_identity.BrowserTransport``, which
+turns this module's pin (an IP-literal URL plus ``sni_hostname``) into curl's
+``RESOLVE``. **Residual exposure — a proxy.** Through a proxy, curl sends the
+hostname in its ``CONNECT`` (or absolute-form request) and the proxy resolves
+it: every hop is still checked here first, but the pin does not reach the
+proxy, so its own resolution is the time-of-use.
+
 **Residual exposure — the browser engines (Playwright/Patchright/Camoufox).**
 Those engines own their own network stack; there is no supported API to hand
 Chromium or Firefox a pre-resolved literal address while it still presents

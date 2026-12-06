@@ -441,18 +441,11 @@ class TestDuckDuckGoCaptchaDetection:
 
 
 class TestRequestHeaders:
-    """The shared client names no client and sends no browser profile."""
+    """The shared client presents Chrome, adding only a configured locale."""
 
-    def test_request_headers_carry_no_identity(self):
-        from supacrawl.services.search import _REQUEST_HEADERS
-
-        assert set(_REQUEST_HEADERS) == {"Accept", "Accept-Language"}
-
-    def test_default_accept_language_is_en_us(self):
-        """Default Accept-Language should be en-US when no locale is configured."""
+    def test_no_locale_leaves_chromes_own_headers(self):
         service = SearchService(brave_api_key="test-key")
-        headers = service._build_headers()
-        assert headers["Accept-Language"] == "en-US,en;q=0.9"
+        assert service._build_headers() == {}
 
     def test_locale_config_sets_accept_language(self):
         """Locale config should override Accept-Language header."""
@@ -461,14 +454,14 @@ class TestRequestHeaders:
         locale = LocaleConfig(language="en-AU")
         service = SearchService(brave_api_key="test-key", locale_config=locale)
         headers = service._build_headers()
-        assert headers["Accept-Language"] == "en-AU,en;q=0.9"
+        assert headers["accept-language"] == "en-AU,en;q=0.9"
 
     def test_env_locale_sets_accept_language(self):
         """SUPACRAWL_LOCALE env var should set Accept-Language when no locale_config."""
         with patch.dict("os.environ", {"SUPACRAWL_LOCALE": "de-DE"}):
             service = SearchService(brave_api_key="test-key")
             headers = service._build_headers()
-            assert headers["Accept-Language"] == "de-DE,de;q=0.9"
+            assert headers["accept-language"] == "de-DE,de;q=0.9"
 
     def test_locale_config_takes_precedence_over_env(self):
         """Explicit locale_config should take precedence over env var."""
@@ -478,19 +471,16 @@ class TestRequestHeaders:
         with patch.dict("os.environ", {"SUPACRAWL_LOCALE": "de-DE"}):
             service = SearchService(brave_api_key="test-key", locale_config=locale)
             headers = service._build_headers()
-            assert headers["Accept-Language"] == "fr-FR,fr;q=0.9"
+            assert headers["accept-language"] == "fr-FR,fr;q=0.9"
 
     @pytest.mark.asyncio
-    async def test_client_keeps_httpx_identity(self):
-        """The shared client sends httpx's own User-Agent and no browser client hints."""
+    async def test_client_presents_chrome(self):
+        from supacrawl.services.browser_identity import BrowserTransport
+
         service = SearchService(brave_api_key="test-key")
         try:
             client = await service._get_client()
-            # Check key headers are set on the client
-            assert client.headers["user-agent"].startswith("python-httpx/")
-            assert "text/html" in client.headers["accept"]
-            assert "sec-fetch-dest" not in client.headers
-            assert "sec-ch-ua" not in client.headers
+            assert isinstance(client._transport, BrowserTransport)
         finally:
             await service.close()
 

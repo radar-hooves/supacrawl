@@ -4,6 +4,16 @@ All notable changes to supacrawl will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to calendar-based versioning (YYYY.MM.x format).
 
+## [Unreleased]
+
+### Changed
+
+- **Every non-browser fetch presents Chrome.** The static fetch, robots, sitemap, PDF, image-probe, diagnose, MCP search-metadata and shared search clients run on curl_cffi's unpinned `chrome` target: the current stable Chrome's user agent, client hints, navigation headers, TLS and HTTP/2 fingerprint together. `curl-cffi` is a new dependency. `supacrawl.services.browser_identity.browser_client()` is the public client; pass it to `url_guard.guarded_request`/`guarded_stream` for a guarded, pinned fetch as Chrome. The guard's per-hop pin carries over as curl's `RESOLVE` on a fresh session per hop. Through a proxy, the proxy resolves the hostname.
+
+### Fixed
+
+- The HTTP-first fetch reports the URL it ended at, not the pinned IP address it connected to.
+
 ## [2026.12.0] - 02/12/2026
 
 ### Changed

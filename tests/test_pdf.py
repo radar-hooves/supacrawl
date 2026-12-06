@@ -768,19 +768,19 @@ class TestScrapeServicePdfRouting:
 
         html_body = b"<html><body><h1>Hello</h1><p>This is a normal web page with enough words to pass quality checks.</p></body></html>"
 
+        from supacrawl.services.http_fetch import HttpFetchResult
+
         with (
-            patch("supacrawl.services.http_fetch.httpx.AsyncClient") as mock_client_cls,
+            patch("supacrawl.services.scrape.fetch_static") as mock_fetch_static,
             patch("supacrawl.services.pdf.parse_pdf", new_callable=AsyncMock) as mock_parse,
         ):
-            mock_response = MagicMock()
-            mock_response.headers = {"content-type": "text/html; charset=utf-8"}
-            mock_response.content = html_body
-            mock_response.text = html_body.decode()
-            mock_response.url = "https://example.com/"
-            mock_response.status_code = 200
-            mock_client_cls.return_value.__aenter__ = AsyncMock(return_value=mock_client_cls.return_value)
-            mock_client_cls.return_value.__aexit__ = AsyncMock(return_value=False)
-            mock_client_cls.return_value.get = AsyncMock(return_value=mock_response)
+            mock_fetch_static.return_value = HttpFetchResult(
+                url="https://example.com/",
+                html=html_body.decode(),
+                status_code=200,
+                content_type="text/html",
+                headers={"content-type": "text/html; charset=utf-8"},
+            )
 
             service = ScrapeService(headless=True)
             await service.scrape("https://example.com/", ScrapeOptions(formats=["markdown"], parse_pdf="fast"))

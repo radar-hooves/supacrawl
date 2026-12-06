@@ -1,7 +1,7 @@
-"""HTTP-first fetch: a cheap httpx GET for pages that do not need a browser.
+"""HTTP-first fetch: one GET, as Chrome, for pages that do not need a browser.
 
 Most pages render their content server-side; launching Playwright for them
-wastes seconds and laptop battery. This module performs a single httpx GET so
+wastes seconds and laptop battery. This module performs a single GET so
 ``ScrapeService`` can try the cheap path first and escalate to a full browser
 render only when a render-needed or bot-challenge signal fires.
 """
@@ -9,9 +9,8 @@ render only when a render-needed or bot-challenge signal fires.
 import logging
 from dataclasses import dataclass, field
 
-import httpx
-
 from supacrawl.services._pdf_sniff import MAX_PDF_SIZE, is_pdf_bytes
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.url_guard import guarded_request
 
 LOGGER = logging.getLogger(__name__)
@@ -53,16 +52,16 @@ async def fetch_static(
     proxy: str | None = None,
     max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> HttpFetchResult | None:
-    """Fetch a URL with a single httpx GET, without a browser.
+    """Fetch a URL with a single GET, presented as a Chrome page navigation, without a browser.
 
     Args:
         url: URL to fetch.
         timeout_ms: Total request timeout in milliseconds.
-        headers: Caller-supplied headers (e.g. Authorization); these overlay the
-            default browser-like headers and win on key collisions.
+        headers: Caller-supplied headers (e.g. Authorization); added to Chrome's
+            navigation headers, replacing any of the same name.
         accept_language: Accept-Language header value (typically derived from the
             scrape's locale config).
-        proxy: Optional proxy URL passed straight to httpx.
+        proxy: Optional proxy URL.
         max_bytes: Maximum response body size to accept on the fast path.
 
     Returns:
@@ -73,23 +72,12 @@ async def fetch_static(
         downloaded bytes so the caller can route them to the PDF extractor
         without a second download.
     """
-    request_headers = {
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": accept_language or "en-US,en;q=0.9",
-    }
+    request_headers = {"accept-language": accept_language} if accept_language else {}
     if headers:
         request_headers.update(headers)
 
     try:
-        # follow_redirects=False: redirects are followed by hand inside
-        # guarded_request so every hop — not just the first URL — is
-        # validated and pinned to the address it resolved to (#152).
-        async with httpx.AsyncClient(
-            follow_redirects=False,
-            timeout=httpx.Timeout(timeout_ms / 1000.0),
-            proxy=proxy,
-            headers=request_headers,
-        ) as client:
+        async with browser_client(timeout=timeout_ms / 1000.0, headers=request_headers, proxy=proxy) as client:
             response = await guarded_request(client, "GET", url)
     except Exception as e:
         # Any transport failure simply disqualifies the fast path; the browser
@@ -159,7 +147,7 @@ async def fetch_static(
                 return None
             LOGGER.debug("HTTP-first fetched PDF for %s (%d bytes)", url, len(body))
             return HttpFetchResult(
-                url=str(response.url),
+                url=response.extensions["supacrawl_final_url"],
                 html="",
                 status_code=response.status_code,
                 content_type=content_type,
@@ -182,7 +170,7 @@ async def fetch_static(
         return None
 
     return HttpFetchResult(
-        url=str(response.url),
+        url=response.extensions["supacrawl_final_url"],
         html=response.text,
         status_code=response.status_code,
         content_type=content_type,

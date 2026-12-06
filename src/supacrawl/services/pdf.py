@@ -18,9 +18,8 @@ from dataclasses import dataclass, field
 from typing import Literal
 from urllib.parse import urlparse
 
-import httpx
-
 from supacrawl.services._pdf_sniff import MAX_PDF_SIZE, is_pdf_bytes
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.url_guard import guarded_request
 
 LOGGER = logging.getLogger(__name__)
@@ -157,12 +156,7 @@ async def detect_pdf_content_type(url: str, timeout: float = 10.0) -> bool:
     Returns False on any network error rather than raising.
     """
     try:
-        # follow_redirects=False: redirects are followed by hand inside
-        # guarded_request so every hop is validated and pinned (#152).
-        async with httpx.AsyncClient(
-            timeout=timeout,
-            follow_redirects=False,
-        ) as client:
+        async with browser_client(timeout=timeout) as client:
             response = await guarded_request(client, "HEAD", url)
             if response.status_code < 300:
                 content_type = response.headers.get("content-type", "")
@@ -192,12 +186,7 @@ async def download_pdf(url: str, timeout: float = 120.0, max_size: int = MAX_PDF
         ValidationError: If the URL or a redirect hop fails the SSRF guard (#152).
         ValueError: If the PDF exceeds *max_size* bytes.
     """
-    # follow_redirects=False: redirects are followed by hand inside
-    # guarded_request so every hop is validated and pinned (#152).
-    async with httpx.AsyncClient(
-        timeout=timeout,
-        follow_redirects=False,
-    ) as client:
+    async with browser_client(timeout=timeout) as client:
         response = await guarded_request(client, "GET", url)
         response.raise_for_status()
 

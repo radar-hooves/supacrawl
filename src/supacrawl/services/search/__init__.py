@@ -25,7 +25,6 @@ from supacrawl.services.search.providers import (
 from supacrawl.services.search.registry import SUPPORTED_PROVIDERS, create_provider
 from supacrawl.services.search.service import (
     _PROVIDER_RATE_LIMITS,
-    _REQUEST_HEADERS,
     SearchService,
     SourceType,
     _RateLimiter,
@@ -34,7 +33,6 @@ from supacrawl.services.search.service import (
 __all__ = [
     "SUPPORTED_PROVIDERS",
     "_PROVIDER_RATE_LIMITS",
-    "_REQUEST_HEADERS",
     "ProviderChain",
     "ProviderHealth",
     "ProviderStatus",

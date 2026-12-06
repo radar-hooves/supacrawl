@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 from PIL import ImageFile
 
 from supacrawl.models import ImageDetail
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.url_guard import guarded_stream
 from supacrawl.utils import gather_results
 
@@ -128,9 +129,8 @@ async def measure_images(html: str, base_url: str) -> list[ImageDetail]:
     # Unhinted and large-hinted candidates first: a 60px thumbnail is not worth a probe.
     ordered = sorted(candidates.items(), key=lambda kv: -(kv[1] or 10**6))[:MAX_PROBES]
     semaphore = asyncio.Semaphore(PROBE_CONCURRENCY)
-    async with httpx.AsyncClient(
-        follow_redirects=False,
-        timeout=httpx.Timeout(PROBE_TIMEOUT_S),
+    async with browser_client(
+        timeout=PROBE_TIMEOUT_S,
         headers={
             "Referer": _ascii_url(base_url),
             "Range": f"bytes=0-{HEADER_BYTES - 1}",

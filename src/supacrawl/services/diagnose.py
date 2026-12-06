@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 
 from supacrawl.services.browser import all_engine_availability
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.detection import (
     detect_bot_protection,
     detect_cdn,
@@ -92,16 +93,7 @@ async def supacrawl_diagnose(
     }
 
     try:
-        # follow_redirects=False: redirects are followed by hand inside
-        # guarded_request so every hop is validated and pinned (#152).
-        async with httpx.AsyncClient(
-            timeout=15.0,
-            follow_redirects=False,
-            headers={
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Accept-Language": "en-US,en;q=0.5",
-            },
-        ) as client:
+        async with browser_client(timeout=15.0) as client:
             start_time = time.perf_counter()
             response = await guarded_request(client, "GET", validated_url)
             elapsed_ms = (time.perf_counter() - start_time) * 1000

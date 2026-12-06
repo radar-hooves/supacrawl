@@ -1,0 +1,151 @@
+"""Every non-browser fetch presents an ordinary Chrome on the wire.
+
+curl_cffi's unpinned ``chrome`` target carries the current stable Chrome's user
+agent, client hints, navigation header order, TLS and HTTP/2 fingerprint
+together, and moves with each curl_cffi release. :class:`BrowserTransport` puts
+it under ``httpx`` so callers, the URL guard and their tests keep the httpx
+surface; :func:`browser_client` is the client every fetch builds on.
+
+The guard pins a hop by sending it to an IP-literal URL with the real hostname
+in ``extensions["sni_hostname"]``. The transport turns that into curl's
+``RESOLVE``: the URL keeps the hostname (Host, SNI and certificate checks stay
+on it) and curl connects only to the pinned address. Each request gets a fresh
+curl session, so no DNS cache or pooled connection from another hop can serve
+it. Through a proxy ``RESOLVE`` does not apply: the proxy resolves the
+hostname itself (see ``url_guard``).
+"""
+
+import ipaddress
+from collections.abc import AsyncIterator
+from typing import Any, cast
+
+import httpx
+from curl_cffi import CurlError, CurlHttpVersion, CurlOpt
+from curl_cffi.requests import AsyncSession, Response
+from curl_cffi.requests import exceptions as curl_errors
+from curl_cffi.requests.session import HttpMethod
+
+
+def _forwarded(headers: httpx.Headers) -> dict[str, str]:
+    """The request's headers less httpx's own defaults, so curl supplies Chrome's in their place."""
+    forwarded = {}
+    for name, value in headers.items():
+        lower = name.lower()
+        if (
+            lower in ("host", "connection", "accept-encoding")
+            or (lower == "accept" and value == "*/*")
+            or (lower == "user-agent" and value.startswith("python-httpx/"))
+        ):
+            continue
+        forwarded[name] = value
+    return forwarded
+
+
+def _pinned(url: httpx.URL, sni_hostname: str | None) -> tuple[str, list[str]]:
+    """The URL curl requests and its RESOLVE entries: the hostname back in the URL, the IP as the only address."""
+    try:
+        address = ipaddress.ip_address(url.host)
+    except ValueError:
+        return str(url), []
+    if not sni_hostname or sni_hostname == url.host:
+        return str(url), []
+    port = url.port or (443 if url.scheme == "https" else 80)
+    literal = f"[{address}]" if address.version == 6 else str(address)
+    return str(url.copy_with(host=sni_hostname)), [f"{sni_hostname}:{port}:{literal}"]
+
+
+def _httpx_error(exc: CurlError, request: httpx.Request) -> httpx.TransportError:
+    if isinstance(exc, curl_errors.ConnectTimeout):
+        return httpx.ConnectTimeout(str(exc), request=request)
+    if isinstance(exc, curl_errors.Timeout):
+        return httpx.ReadTimeout(str(exc), request=request)
+    if isinstance(exc, curl_errors.ProxyError):
+        return httpx.ProxyError(str(exc), request=request)
+    if isinstance(exc, curl_errors.ConnectionError):  # DNS and TLS failures included
+        return httpx.ConnectError(str(exc), request=request)
+    return httpx.ReadError(str(exc), request=request)
+
+
+class _CurlStream(httpx.AsyncByteStream):
+    def __init__(self, session: AsyncSession, response: Response) -> None:
+        self._session = session
+        self._response = response
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        async for chunk in self._response.aiter_content():  # type: ignore[no-untyped-call]  # curl_cffi leaves it unannotated
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self._response.aclose()  # type: ignore[no-untyped-call]  # curl_cffi leaves it unannotated
+        await self._session.close()
+
+
+class BrowserTransport(httpx.AsyncBaseTransport):
+    """Send httpx requests as Chrome, over curl_cffi, honouring the guard's pin.
+
+    Args:
+        proxy: Proxy URL for every request; the environment's proxy variables are ignored.
+    """
+
+    def __init__(self, *, proxy: str | None = None) -> None:
+        self._proxy = proxy
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        headers = _forwarded(request.headers)
+        url, resolve = _pinned(request.url, request.extensions.get("sni_hostname"))
+        timeout = request.extensions.get("timeout", {}).get("read")
+        body = await request.aread()
+
+        session = AsyncSession(
+            impersonate="chrome",
+            # curl-impersonate otherwise offers an h2c upgrade over plain http, which no browser sends.
+            http_version=CurlHttpVersion.V2TLS,
+            proxy=self._proxy,
+            trust_env=False,
+            curl_options=cast(Any, {CurlOpt.RESOLVE: resolve}) if resolve else None,
+        )
+        try:
+            response = await session.request(
+                cast(HttpMethod, request.method),
+                url,
+                headers=headers,
+                data=body or None,
+                timeout=timeout,
+                allow_redirects=False,
+                stream=True,
+            )
+        except CurlError as exc:
+            await session.close()
+            raise _httpx_error(exc, request) from exc
+
+        # curl has already undone a content encoding; httpx must not decode it again.
+        decoded = "content-encoding" in response.headers and request.method != "HEAD"
+        return httpx.Response(
+            status_code=response.status_code,
+            headers=[
+                (name, value)
+                for name, value in response.headers.multi_items()
+                if value is not None and not (decoded and name.lower() in ("content-encoding", "content-length"))
+            ],
+            stream=_CurlStream(session, response),
+            request=request,
+        )
+
+
+def browser_client(
+    *,
+    timeout: float | httpx.Timeout = 30.0,
+    headers: dict[str, str] | None = None,
+    proxy: str | None = None,
+) -> httpx.AsyncClient:
+    """An httpx client that fetches as Chrome and never follows a redirect itself.
+
+    Pass it to ``url_guard.guarded_request`` / ``guarded_stream`` for a guarded,
+    pinned fetch. ``headers`` adds to or replaces Chrome's own, keeping its order.
+    """
+    return httpx.AsyncClient(
+        transport=BrowserTransport(proxy=proxy),
+        follow_redirects=False,
+        timeout=timeout,
+        headers=headers,
+    )

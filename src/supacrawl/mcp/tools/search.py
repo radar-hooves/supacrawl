@@ -22,6 +22,7 @@ from supacrawl.mcp.validators import (
     validate_sources,
 )
 from supacrawl.models import SearchFilters
+from supacrawl.services.browser_identity import browser_client
 from supacrawl.services.registry import SupacrawlServices
 from supacrawl.services.url_guard import guarded_request, guarded_stream
 from supacrawl.utils import gather_results
@@ -42,14 +43,7 @@ async def _fetch_url_metadata(url: str, timeout: float = 5.0) -> dict[str, Any]:
     """
     metadata: dict[str, Any] = {}
 
-    # follow_redirects=False: redirects are followed by hand inside
-    # guarded_request/guarded_stream so every hop is validated and pinned
-    # (#152) — these URLs come straight from search results, i.e. external
-    # and not directly operator-typed.
-    async with httpx.AsyncClient(
-        timeout=timeout,
-        follow_redirects=False,
-    ) as client:
+    async with browser_client(timeout=timeout) as client:
         try:
             # Try HEAD request first (lightweight)
             response = await guarded_request(client, "HEAD", url)
