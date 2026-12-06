@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- **`browser_client` enforces its httpx timeout on a streamed response.** A server slow to first byte, or stalling mid-body, raises `httpx.ReadTimeout` instead of hanging or answering late.
 - The HTTP-first fetch reports the URL it ended at, not the pinned IP address it connected to.
 
 ## [2026.12.0] - 02/12/2026

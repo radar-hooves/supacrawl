@@ -15,6 +15,7 @@ it. Through a proxy ``RESOLVE`` does not apply: the proxy resolves the
 hostname itself (see ``url_guard``).
 """
 
+import asyncio
 import ipaddress
 from collections.abc import AsyncIterator
 from typing import Any, cast
@@ -67,12 +68,23 @@ def _httpx_error(exc: CurlError, request: httpx.Request) -> httpx.TransportError
 
 
 class _CurlStream(httpx.AsyncByteStream):
-    def __init__(self, session: AsyncSession, response: Response) -> None:
+    def __init__(
+        self, session: AsyncSession, response: Response, request: httpx.Request, read_timeout: float | None
+    ) -> None:
         self._session = session
         self._response = response
+        self._request = request
+        self._read_timeout = read_timeout
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
-        async for chunk in self._response.aiter_content():  # type: ignore[no-untyped-call]  # curl_cffi leaves it unannotated
+        chunks = self._response.aiter_content().__aiter__()  # type: ignore[no-untyped-call]  # curl_cffi leaves it unannotated
+        while True:
+            try:
+                chunk = await asyncio.wait_for(anext(chunks), self._read_timeout)
+            except StopAsyncIteration:
+                return
+            except TimeoutError as exc:  # curl does not enforce the read timeout on a streamed body
+                raise httpx.ReadTimeout("body stalled", request=self._request) from exc
             yield chunk
 
     async def aclose(self) -> None:
@@ -105,18 +117,25 @@ class BrowserTransport(httpx.AsyncBaseTransport):
             curl_options=cast(Any, {CurlOpt.RESOLVE: resolve}) if resolve else None,
         )
         try:
-            response = await session.request(
-                cast(HttpMethod, request.method),
-                url,
-                headers=headers,
-                data=body or None,
-                timeout=timeout,
-                allow_redirects=False,
-                stream=True,
+            # curl does not enforce the timeout on a streamed request, so the wait for headers is bounded here.
+            response = await asyncio.wait_for(
+                session.request(
+                    cast(HttpMethod, request.method),
+                    url,
+                    headers=headers,
+                    data=body or None,
+                    timeout=timeout,
+                    allow_redirects=False,
+                    stream=True,
+                ),
+                timeout,
             )
         except CurlError as exc:
             await session.close()
             raise _httpx_error(exc, request) from exc
+        except TimeoutError as exc:
+            await session.close()
+            raise httpx.ReadTimeout("no response in time", request=request) from exc
 
         # curl has already undone a content encoding; httpx must not decode it again.
         decoded = "content-encoding" in response.headers and request.method != "HEAD"
@@ -127,7 +146,7 @@ class BrowserTransport(httpx.AsyncBaseTransport):
                 for name, value in response.headers.multi_items()
                 if value is not None and not (decoded and name.lower() in ("content-encoding", "content-length"))
             ],
-            stream=_CurlStream(session, response),
+            stream=_CurlStream(session, response, request, timeout),
             request=request,
         )
 

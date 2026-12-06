@@ -9,6 +9,7 @@ import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
 from PIL import Image
 
@@ -41,6 +42,15 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            return
+        if self.path in ("/slow", "/stall"):
+            self.send_response(200) if self.path == "/stall" else time.sleep(4)
+            if self.path == "/stall":
+                self.send_header("Content-Length", "10")
+                self.end_headers()
+                self.wfile.write(b"x")
+                self.wfile.flush()
+                time.sleep(4)
             return
         if self.path == "/a.png":
             # Ignores Range and streams far more than the probe reads.
@@ -174,3 +184,16 @@ async def test_browser_client_is_the_public_guarded_fetch(port: int) -> None:
 
     assert response.status_code == 200
     assert _is_chrome_navigation(seen[0])
+
+
+@pytest.mark.parametrize("path", ["/slow", "/stall"])
+async def test_a_streamed_fetch_honours_the_read_timeout(port: int, path: str) -> None:
+    started = time.perf_counter()
+    async with browser_client(timeout=httpx.Timeout(0.3)) as client:
+        with pytest.raises(httpx.ReadTimeout):
+            async with url_guard.guarded_stream(
+                client, "GET", f"http://site.invalid:{port}{path}", strict=False
+            ) as response:
+                await response.aread()
+
+    assert time.perf_counter() - started < 3
