@@ -162,7 +162,6 @@ async def detect_pdf_content_type(url: str, timeout: float = 10.0) -> bool:
         async with httpx.AsyncClient(
             timeout=timeout,
             follow_redirects=False,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; supacrawl)"},
         ) as client:
             response = await guarded_request(client, "HEAD", url)
             if response.status_code < 300:
@@ -198,7 +197,6 @@ async def download_pdf(url: str, timeout: float = 120.0, max_size: int = MAX_PDF
     async with httpx.AsyncClient(
         timeout=timeout,
         follow_redirects=False,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; supacrawl)"},
     ) as client:
         response = await guarded_request(client, "GET", url)
         response.raise_for_status()

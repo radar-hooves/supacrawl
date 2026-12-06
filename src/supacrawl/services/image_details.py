@@ -18,7 +18,6 @@ from bs4 import BeautifulSoup
 from PIL import ImageFile
 
 from supacrawl.models import ImageDetail
-from supacrawl.services.http_fetch import DEFAULT_USER_AGENT
 from supacrawl.services.url_guard import guarded_stream
 from supacrawl.utils import gather_results
 
@@ -133,7 +132,6 @@ async def measure_images(html: str, base_url: str) -> list[ImageDetail]:
         follow_redirects=False,
         timeout=httpx.Timeout(PROBE_TIMEOUT_S),
         headers={
-            "User-Agent": DEFAULT_USER_AGENT,
             "Referer": _ascii_url(base_url),
             "Range": f"bytes=0-{HEADER_BYTES - 1}",
         },

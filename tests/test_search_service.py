@@ -439,52 +439,14 @@ class TestDuckDuckGoCaptchaDetection:
         finally:
             await service.close()
 
-    def test_user_agent_is_browser_like(self):
-        """HTTP client should use a browser-like User-Agent, not Supacrawl/1.0."""
-        from supacrawl.services.search import _SEARCH_USER_AGENT
 
-        assert "Supacrawl" not in _SEARCH_USER_AGENT
-        assert "Mozilla" in _SEARCH_USER_AGENT
+class TestRequestHeaders:
+    """The shared client names no client and sends no browser profile."""
 
+    def test_request_headers_carry_no_identity(self):
+        from supacrawl.services.search import _REQUEST_HEADERS
 
-class TestBrowserHeaders:
-    """Tests for realistic browser header profile."""
-
-    def test_browser_headers_include_all_required_fields(self):
-        """Header profile should include all headers a real Chrome session sends."""
-        from supacrawl.services.search import _BROWSER_HEADERS
-
-        required = [
-            "User-Agent",
-            "Accept",
-            "Accept-Language",
-            "Accept-Encoding",
-            "Sec-Fetch-Dest",
-            "Sec-Fetch-Mode",
-            "Sec-Fetch-Site",
-            "Sec-Fetch-User",
-            "Upgrade-Insecure-Requests",
-            "Sec-Ch-Ua",
-            "Sec-Ch-Ua-Mobile",
-            "Sec-Ch-Ua-Platform",
-            "Connection",
-        ]
-        for header in required:
-            assert header in _BROWSER_HEADERS, f"Missing header: {header}"
-
-    def test_sec_ch_ua_version_matches_user_agent(self):
-        """Sec-Ch-Ua Chrome version should match the User-Agent version."""
-        import re
-
-        from supacrawl.services.search import _BROWSER_HEADERS, _SEARCH_USER_AGENT
-
-        # Extract Chrome version from User-Agent (e.g., "Chrome/131.0.0.0")
-        ua_match = re.search(r"Chrome/(\d+)", _SEARCH_USER_AGENT)
-        assert ua_match, "Could not extract Chrome version from User-Agent"
-        ua_version = ua_match.group(1)
-
-        # Sec-Ch-Ua should reference the same major version
-        assert ua_version in _BROWSER_HEADERS["Sec-Ch-Ua"]
+        assert set(_REQUEST_HEADERS) == {"Accept", "Accept-Language"}
 
     def test_default_accept_language_is_en_us(self):
         """Default Accept-Language should be en-US when no locale is configured."""
@@ -519,16 +481,16 @@ class TestBrowserHeaders:
             assert headers["Accept-Language"] == "fr-FR,fr;q=0.9"
 
     @pytest.mark.asyncio
-    async def test_client_uses_full_browser_headers(self):
-        """HTTP client should be created with the full browser header set."""
+    async def test_client_keeps_httpx_identity(self):
+        """The shared client sends httpx's own User-Agent and no browser client hints."""
         service = SearchService(brave_api_key="test-key")
         try:
             client = await service._get_client()
             # Check key headers are set on the client
-            assert "Mozilla" in client.headers["user-agent"]
+            assert client.headers["user-agent"].startswith("python-httpx/")
             assert "text/html" in client.headers["accept"]
-            assert client.headers["sec-fetch-dest"] == "document"
-            assert client.headers["upgrade-insecure-requests"] == "1"
+            assert "sec-fetch-dest" not in client.headers
+            assert "sec-ch-ua" not in client.headers
         finally:
             await service.close()
 

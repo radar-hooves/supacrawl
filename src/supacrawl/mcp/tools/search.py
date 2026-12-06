@@ -49,7 +49,6 @@ async def _fetch_url_metadata(url: str, timeout: float = 5.0) -> dict[str, Any]:
     async with httpx.AsyncClient(
         timeout=timeout,
         follow_redirects=False,
-        headers={"User-Agent": "Mozilla/5.0 (compatible; Supacrawl/1.0)"},
     ) as client:
         try:
             # Try HEAD request first (lightweight)

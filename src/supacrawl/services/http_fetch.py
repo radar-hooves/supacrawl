@@ -16,13 +16,6 @@ from supacrawl.services.url_guard import guarded_request
 
 LOGGER = logging.getLogger(__name__)
 
-# A realistic desktop Chrome UA so static fetches look like an ordinary browser
-# rather than a bare HTTP client (which more sites block outright).
-DEFAULT_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
-
 # Don't pull multi-megabyte documents over the fast path — the browser handles
 # heavy pages. 5 MB is comfortably above any text/HTML article.
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024
@@ -81,7 +74,6 @@ async def fetch_static(
         without a second download.
     """
     request_headers = {
-        "User-Agent": DEFAULT_USER_AGENT,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": accept_language or "en-US,en;q=0.9",
     }

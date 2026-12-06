@@ -71,30 +71,13 @@ def _unresponsive_engines_from_error(exc: BaseException) -> list[dict[str, str]]
 # Type alias for source types
 type SourceType = Literal["web", "images", "news"]
 
-# Browser-like User-Agent to avoid bot detection on search engines
-_SEARCH_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/131.0.0.0 Safari/537.36"
-)
-
-# Complete browser header profile matching a real Chrome session.
+# Headers every httpx-based request sends. No User-Agent or browser client hints:
+# httpx keeps its own, which matches the TLS handshake it presents.
 _DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9"
 
-_BROWSER_HEADERS: dict[str, str] = {
-    "User-Agent": _SEARCH_USER_AGENT,
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+_REQUEST_HEADERS: dict[str, str] = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": _DEFAULT_ACCEPT_LANGUAGE,
-    "Accept-Encoding": "gzip, deflate, br",
-    "Sec-Fetch-Dest": "document",
-    "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "none",
-    "Sec-Fetch-User": "?1",
-    "Upgrade-Insecure-Requests": "1",
-    "Sec-Ch-Ua": '"Chromium";v="131", "Google Chrome";v="131", "Not_A Brand";v="24"',
-    "Sec-Ch-Ua-Mobile": "?0",
-    "Sec-Ch-Ua-Platform": '"macOS"',
-    "Connection": "keep-alive",
 }
 
 # Default rate limits per provider (requests per second)
@@ -239,14 +222,14 @@ class SearchService:
         self._telemetry = telemetry
 
         # Build the shared HTTP client eagerly so providers that accept one
-        # (DuckDuckGo, SearXNG) receive browser-realistic headers from the start.
+        # (DuckDuckGo, SearXNG) receive these headers from the start.
         self._http_client: httpx.AsyncClient = httpx.AsyncClient(
             timeout=30.0,
             headers=self._build_headers(),
         )
 
         # Build the provider chain, sharing the HTTP client so all providers
-        # that accept it make requests with the same browser header profile.
+        # that accept it make requests with the same headers.
         if providers is not None:
             # Explicit multi-provider chain
             self._chain = build_provider_chain(
@@ -349,12 +332,12 @@ class SearchService:
         return any(p.name != "duckduckgo" for p in self._chain.active_providers)
 
     def _build_headers(self) -> dict[str, str]:
-        """Build browser-realistic HTTP headers.
+        """Build the shared client's HTTP headers.
 
         Called at init time (before the client is created) to populate the
         shared httpx.AsyncClient that is passed to every provider.
         """
-        headers = dict(_BROWSER_HEADERS)
+        headers = dict(_REQUEST_HEADERS)
 
         locale = self._locale_config
         if locale is None:
@@ -368,7 +351,7 @@ class SearchService:
         return headers
 
     async def _get_client(self) -> httpx.AsyncClient:
-        """Return the shared HTTP client (created at init with browser headers)."""
+        """Return the shared HTTP client (created at init)."""
         return self._http_client
 
     async def close(self) -> None:
