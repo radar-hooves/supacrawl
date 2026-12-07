@@ -1,10 +1,12 @@
 """Every non-browser fetch presents an ordinary Chrome on the wire.
 
-curl_cffi's unpinned ``chrome`` target carries the current stable Chrome's user
-agent, client hints, navigation header order, TLS and HTTP/2 fingerprint
-together, and moves with each curl_cffi release. :class:`BrowserTransport` puts
-it under ``httpx`` so callers, the URL guard and their tests keep the httpx
-surface; :func:`browser_client` is the client every fetch builds on.
+curl_cffi's unpinned ``chrome`` target carries a Chrome's navigation header
+order, TLS and HTTP/2 fingerprint, but its user agent and client hints name the
+newest Chrome curl_cffi has a profile for, which trails the stable release.
+:data:`CHROME_MAJOR` is the stable major the identity presents: bump it as Chrome
+ships, once the TLS shape still matches. :class:`BrowserTransport` puts it under
+``httpx`` so callers, the URL guard and their tests keep the httpx surface;
+:func:`browser_client` is the client every fetch builds on.
 
 The guard pins a hop by sending it to an IP-literal URL with the real hostname
 in ``extensions["sni_hostname"]``. The transport turns that into curl's
@@ -26,6 +28,39 @@ from curl_cffi.requests import AsyncSession, Response
 from curl_cffi.requests import exceptions as curl_errors
 from curl_cffi.requests.session import HttpMethod
 
+CHROME_MAJOR = 159
+
+_GREASE_CHARS = (" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_")
+_GREASE_VERSIONS = ("8", "99", "24")
+_BRAND_ORDERS = ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0))
+
+# A first load of a page: no cache-control, and image/jxl after apng, as stock Chrome sends it.
+_ACCEPT = (
+    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,image/jxl,"
+    "*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+)
+
+
+def _sec_ch_ua(major: int) -> str:
+    """Chrome's ``sec-ch-ua`` for a major version, GREASE brand and brand order as Chromium derives them."""
+    grease = f"Not{_GREASE_CHARS[major % 11]}A{_GREASE_CHARS[(major + 1) % 11]}Brand"
+    brands = [
+        (grease, _GREASE_VERSIONS[major % 3]),
+        ("Chromium", str(major)),
+        ("Google Chrome", str(major)),
+    ]
+    return ", ".join(f'"{name}";v="{version}"' for name, version in (brands[i] for i in _BRAND_ORDERS[major % 6]))
+
+
+def _identity(major: int = CHROME_MAJOR) -> dict[str, str | None]:
+    """The headers that name the Chrome and its first-load navigation; ``None`` drops curl's default."""
+    return {
+        "sec-ch-ua": _sec_ch_ua(major),
+        "user-agent": f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Safari/537.36",
+        "accept": _ACCEPT,
+        "cache-control": None,
+    }
+
 
 def _forwarded(headers: httpx.Headers) -> dict[str, str]:
     """The request's headers less httpx's own defaults, so curl supplies Chrome's in their place."""
@@ -40,6 +75,13 @@ def _forwarded(headers: httpx.Headers) -> dict[str, str]:
             continue
         forwarded[name] = value
     return forwarded
+
+
+def _headers(request_headers: httpx.Headers) -> dict[str, str | None]:
+    """Chrome's identity under whatever the caller set: the caller's header wins."""
+    forwarded = _forwarded(request_headers)
+    present = {name.lower() for name in forwarded}
+    return {**{k: v for k, v in _identity().items() if k not in present}, **forwarded}
 
 
 def _pinned(url: httpx.URL, sni_hostname: str | None) -> tuple[str, list[str]]:
@@ -103,7 +145,7 @@ class BrowserTransport(httpx.AsyncBaseTransport):
         self._proxy = proxy
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        headers = _forwarded(request.headers)
+        headers = _headers(request.headers)
         url, resolve = _pinned(request.url, request.extensions.get("sni_hostname"))
         timeout = request.extensions.get("timeout", {}).get("read")
         body = await request.aread()

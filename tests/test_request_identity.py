@@ -14,7 +14,7 @@ import pytest
 from PIL import Image
 
 from supacrawl.services import url_guard
-from supacrawl.services.browser_identity import browser_client
+from supacrawl.services.browser_identity import CHROME_MAJOR, _sec_ch_ua, browser_client
 from supacrawl.services.http_fetch import fetch_static
 from supacrawl.services.image_details import measure_images
 from supacrawl.services.pdf import detect_pdf_content_type, download_pdf
@@ -197,3 +197,24 @@ async def test_a_streamed_fetch_honours_the_read_timeout(port: int, path: str) -
                 await response.aread()
 
     assert time.perf_counter() - started < 3
+
+
+async def test_the_identity_is_the_current_chrome_on_a_first_load(port: int) -> None:
+    await fetch_static(f"http://site.invalid:{port}/page", timeout_ms=5000)
+
+    headers = seen[0]
+    assert f"Chrome/{CHROME_MAJOR}.0.0.0" in headers["user-agent"]
+    assert f'"Google Chrome";v="{CHROME_MAJOR}"' in headers["sec-ch-ua"]
+    assert "image/apng,image/jxl," in headers["accept"]
+    assert "cache-control" not in headers
+
+
+@pytest.mark.parametrize(
+    ("major", "expected"),
+    [
+        (152, '"Chromium";v="152", "Not?A_Brand";v="24", "Google Chrome";v="152"'),
+        (138, '"Not)A;Brand";v="8", "Chromium";v="138", "Google Chrome";v="138"'),
+    ],
+)
+def test_sec_ch_ua_follows_chromiums_grease_rule(major: int, expected: str) -> None:
+    assert _sec_ch_ua(major) == expected
