@@ -28,6 +28,7 @@ from curl_cffi.requests import AsyncSession, Response
 from curl_cffi.requests import exceptions as curl_errors
 from curl_cffi.requests.session import HttpMethod
 
+# renovate: datasource=custom.chrome-stable depName=chrome
 CHROME_MAJOR = 159
 
 _GREASE_CHARS = (" ", "(", ":", "-", ".", "/", ")", ";", "=", "?", "_")
