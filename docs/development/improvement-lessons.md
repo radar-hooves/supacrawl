@@ -2,7 +2,7 @@
 
 This file is the **memory of the supacrawl improvement process**. It exists so that every "improve supacrawl" session compounds on the last instead of starting cold. An agent asked to improve scrape/search quality reads this file **first**, runs the benchmark as the fitness function, makes targeted changes, re-runs the benchmark to confirm a real lift, then **appends a dated entry** describing what it did, what worked, what surprised it, and what is still open.
 
-This is the developer-facing half of the self-improvement story. The product-facing half — supacrawl learning per-domain strategies in the field — is the `adaptive` feature module (see `docs/product/features/adaptive/`). Keep them distinct: this file makes the _tool_ better over releases; the `adaptive` module makes a _running scrape_ better over repeated hits.
+This is the developer-facing half of the self-improvement story. The product-facing half — supacrawl learning per-domain strategies in the field — is the `adaptive` feature module. Keep them distinct: this file makes the _tool_ better over releases; the `adaptive` module makes a _running scrape_ better over repeated hits.
 
 ## The loop
 

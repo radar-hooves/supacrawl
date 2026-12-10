@@ -69,7 +69,6 @@ Add `supacrawl[stealth]` and `supacrawl[camoufox]` (then `patchright install chr
 | [REST API](docs/api-reference.md) | The Firecrawl v2-compatible endpoints and the n8n integration |
 | [Benchmark](docs/benchmark.md) | How the figures above were measured, and how to re-run them |
 | [Agent skill](src/supacrawl/resources/SKILL.md) | Onboarding for an agent that drives the CLI; `supacrawl install-skill` registers it |
-| [Product definition](docs/product/) | Intent, competitive reference, decisions |
 
 ## Contributing
 

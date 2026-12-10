@@ -50,7 +50,7 @@ Checked ones only. Verdicts are the checking lane's against the pinned commit, e
 - **Checking whether Camoufox is installed would download it** (C): `camoufox_path(download_if_missing=True)` is the default. **The Chromium check ignores the revision an engine needs** (C, `browser.py:469-485`): Patchright read available, then failed to launch.
 - **A browser that cannot launch is reported as `empty`** with a "larger wait_for" hint, not as an infrastructure failure (C; `scrape.py:1586-1609`). A stalled connection costs two page timeouts and gets the hint "use a higher timeout", naming the value in use (P: unresolvable and unrouted hosts fail in seconds).
 - **Health and the capabilities resource report from a different settings object than the services run on** (C): with a store setting `timeout=5000, locale=de-DE`, the services ran with both, health reported `60000 en-US`. **The LLM resource reports "configured" with no LLM** (C).
-- **The CLI ignores `SUPACRAWL_TIMEOUT`, `SUPACRAWL_ENGINE`, `SUPACRAWL_STEALTH`, `SUPACRAWL_SOLVE_CAPTCHA` and the config store** (C): no CLI command calls `load_config()`, and `--timeout` defaults to 60000. `escalate` and `only_main_content` have no reader anywhere; `wait_until` from the store is never passed (C; `docs/configuration.md:55,58` lists them as live).
+- **The CLI ignores `SUPACRAWL_TIMEOUT`, `SUPACRAWL_ENGINE`, `SUPACRAWL_STEALTH`, `SUPACRAWL_SOLVE_CAPTCHA` and the config store** (C): no CLI command calls `load_config()`, and `--timeout` defaults to 60000. `escalate` and `only_main_content` have no reader anywhere; `wait_until` from the store is never passed (C; docs/configuration.md lines 55 and 58 list them as live).
 - **Crawl is a shared singleton that rewrites its own fields per call** (C; `services/crawl.py:203-204`, `registry.py:193`): two overlapping crawls ran with the later one's formats. Its scrape phase is sequential and its `concurrency` reaches only map.
 - **Map renders every discovered URL in a browser for its title, even with `sitemap="only"`, and builds a browser per URL when none is shared** (C); `ignore_cache` is never read.
 - **`LLMClient.close()` leaves the Ollama client open** (C; `llm/client.py`).
@@ -76,7 +76,7 @@ Checked ones only. Verdicts are the checking lane's against the pinned commit, e
 
 ### Competition (question 4)
 
-The standing harness, task set and results are in `docs/research/competition/`. 22 tasks (16 fetches, four of them bot-walled, and six searches) drawn from the household's real use in the last 30 days by domain class; every agent arm is headless Claude Code on `claude-sonnet-5-5` with only that arm's tools; reader arms give each reader's output to the same model. 146 answers judged blind (mean of correct, complete and supported, 0 to 5) by Gemini.
+The standing harness, task set and results are in `docs/research/2026-11-30-competition/`. 22 tasks (16 fetches, four of them bot-walled, and six searches) drawn from the household's real use in the last 30 days by domain class; every agent arm is headless Claude Code on `claude-sonnet-5-5` with only that arm's tools; reader arms give each reader's output to the same model. 146 answers judged blind (mean of correct, complete and supported, 0 to 5) by Gemini.
 
 | Arm | Judged score | Answered (correct ≥ 3) | Tokens delivered, mean / median | Median wall s | Walled reached | Load |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |

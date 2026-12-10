@@ -21,4 +21,3 @@ Clean markdown from the web for the terminal and AI assistants. This directory h
 | [Retry Logic](development/retry-logic.md) | What is retried, what is not, and backoff |
 | [Error Handling](development/error-handling.md) | Exception hierarchy, correlation IDs, recovery chains |
 | [Testing](development/testing.md) | Test markers, the quality gate, browsers on NixOS |
-| [Product definition](product/) | Intent, competitive reference, decisions |
