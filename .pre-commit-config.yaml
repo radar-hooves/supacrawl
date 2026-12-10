@@ -49,6 +49,13 @@ repos:
         language: system
         types: [text]
 
+      - id: check-docs
+        name: 'governance - docs/ keeps one shape'
+        entry: household-precommit-docs
+        language: system
+        files: '(^docs/|\.md$)'
+        pass_filenames: false
+
       - id: check-handoff-tracks-work
         name: 'governance - Handoff open items are tracked'
         entry: household-precommit-handoff-tracking

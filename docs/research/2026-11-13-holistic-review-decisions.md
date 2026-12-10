@@ -5,7 +5,7 @@ Condensed from the maintainer's working review (tracked in #192). Security findi
 **1. What supacrawl promises a stranger (P01 and the README).** **Ruled 22/11/2026:** the README promises a CLI, library and REST from one install and the MCP server from the maintainer's image (`344ef11`); the P01 rewrite is still owed (see the 30/11 review).
 - **Today:**
   - The README's second line is "One `pip install` … a CLI, a Python library, a Firecrawl-compatible REST API and an MCP server over the same engine" (`README.md:9`). P01's headline metric is "MCP zero-config integration … a single JSON entry and no further setup" (`the product requirements document, line 66`; `features/mcp-server/F01-feature-intent.md:25,54`).
-  - From PyPI the MCP server cannot start. It is built on mcp-common, which is private (`docs/mcp-server.md:7`; `mcp_launch.py:22-27` says so in one sentence).
+  - From PyPI the MCP server cannot start. It is built on mcp-common, which is private (docs/mcp-server.md line 7; `mcp_launch.py:22-27` says so in one sentence).
   - The MCP server is also the household's most-used surface: 10,556 tool calls in 30 days, every Claude session's web.
 - **Recommendation:** you write the one or two sentences that say what a stranger gets. My suggestion is "a CLI, a Python library and a Firecrawl-shaped REST API from one `pip install`; the MCP server runs from the maintainer's container image". The agent then rewrites the rest of P01, F01, the README's Features table and `llms.txt` to match. That rewrite is master's ruling of 06/11 ("PRD rewritten"); only your sentence waits.
 - **Cost:** your sentence; about five documents; no code.

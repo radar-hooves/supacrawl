@@ -14,7 +14,7 @@ The durable rule: **never "improve" without the benchmark.** Measure, target the
 
 ### 1. Read the memory first
 
-Read [`docs/development/improvement-lessons.md`](../../docs/development/improvement-lessons.md) end to end. Note the open threads, what was already tried, and the section **"What the bench can and cannot see"** — do not trust a score you have not understood. The product-facing half of the self-improvement story (supacrawl learning per-domain in the field) is the `adaptive` module at `docs/product/features/adaptive/`; this loop makes the _tool_ better release over release.
+Read [`docs/development/improvement-lessons.md`](../../docs/development/improvement-lessons.md) end to end. Note the open threads, what was already tried, and the section **"What the bench can and cannot see"** — do not trust a score you have not understood. The product-facing half of the self-improvement story (supacrawl learning per-domain in the field) is the `adaptive` module; this loop makes the _tool_ better release over release.
 
 ### 2. Measure (the fitness function)
 

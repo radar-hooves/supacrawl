@@ -26,13 +26,13 @@ Drawn 30/11/2026 from Loki `{service_name="supacrawl-mcp"} | json | kind=~"scrap
 uv venv /tmp/cc-readers --python 3.12 && uv pip install --python /tmp/cc-readers/bin/python crawl4ai trafilatura httpx pyyaml
 # once: self-hosted Firecrawl from its repo: swap the three `build:` lines for ghcr.io/firecrawl/{firecrawl,playwright-service:latest,nuq-postgres:latest},
 #   .env = USE_DB_AUTHENTICATION=false, then: docker compose -p cc-firecrawl up -d nuq-postgres redis rabbitmq playwright-service api   (port 3002)
-OUT=<scratch dir>; T=docs/research/competition/tasks.yaml; D=docs/research/competition
+OUT=<scratch dir>; T=docs/research/2026-11-30-competition/tasks.yaml; D=docs/research/2026-11-30-competition
 export PLAYWRIGHT_BROWSERS_PATH=<dir above> SEARXNG_URL=<a SearXNG> SUPACRAWL_MCP=$PWD/.venv/bin/supacrawl-mcp FIRECRAWL_API_URL=http://localhost:3002
 export CC_CONFIG_DIR=<a Claude config dir with a login>
 for a in W S F; do .venv/bin/python $D/agents.py $a $T $OUT; done
 for r in trafilatura jina crawl4ai firecrawl; do /tmp/cc-readers/bin/python $D/readers.py $r $T $OUT; done
 .venv/bin/python $D/readers.py supacrawl $T $OUT
-/tmp/cc-readers/bin/python $D/answer_readers.py $T $OUT
+/tmp/cc-readers/bin/python $D/answer-readers.py $T $OUT
 python3 $D/judge.py packet $T $OUT          # judge-packet.txt (to the judge) + judge-key.json (never to the judge)
 # judge: foreman agent(model='google/carbon', fallback 'google/argon'), packet inlined in the task; JSON reply -> REPLY.json
 python3 $D/judge.py summary $T $OUT REPLY.json YYYY-MM-DD    # -> results-YYYY-MM-DD.json

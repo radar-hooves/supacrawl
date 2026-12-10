@@ -1,6 +1,6 @@
 """Give each reader's output to the same model with the task's question, so every reader arm ends in a short answer.
 
-    python answer_readers.py tasks.yaml OUTDIR      # after readers.py has filled OUTDIR/reader-*.json and OUTDIR/text/
+    python answer-readers.py tasks.yaml OUTDIR      # after readers.py has filled OUTDIR/reader-*.json and OUTDIR/text/
 
 Writes OUTDIR/answers-readers.json. The content is capped at CAP chars (flagged `truncated`); the reader's own size is
 what readers.py recorded. Environment as agents.py (CC_MODEL, CC_CONFIG_DIR).
